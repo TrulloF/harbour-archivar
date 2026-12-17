@@ -1,5 +1,6 @@
 #include "archiveimageprovider.h"
 #include "archiveio.h"
+#include "backend.h"
 #include "archivesession.h"
 
 #include <QBuffer>
@@ -27,7 +28,7 @@ QImage ArchiveImageProvider::requestImage(const QString& id, QSize* size, const 
     QByteArray data;
     bool truncated = false;
     QString err;
-    if (!ArchiveIO::readEntry(file, pass, path, 96 * 1024 * 1024, &data, &truncated, &err) || truncated)
+    if (!backend()->readEntry(file, pass, path, 96 * 1024 * 1024, &data, &truncated, &err) || truncated)
         return QImage();
 
     const QString lower = path.toLower();

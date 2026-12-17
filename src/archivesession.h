@@ -38,6 +38,8 @@ class ArchiveSession : public QObject
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool hasPassword READ hasPassword NOTIFY passwordChanged)
+    Q_PROPERTY(bool rootMode READ rootMode NOTIFY rootModeChanged)
+    Q_PROPERTY(bool rootStarting READ rootStarting NOTIFY rootModeChanged)
 
 public:
     explicit ArchiveSession(QObject* parent = nullptr);
@@ -65,6 +67,8 @@ public:
     double progress() const { return m_progress; }
     QString error() const { return m_error; }
     bool hasPassword() const { return !m_pass.isEmpty(); }
+    bool rootMode() const;
+    bool rootStarting() const { return m_rootStarting; }
 
     // for the image provider (any thread)
     void snapshot(QString* file, QByteArray* pass) const;
@@ -85,6 +89,9 @@ public:
     Q_INVOKABLE void setPassword(const QString& pw);
     Q_INVOKABLE void dropPassword();
     Q_INVOKABLE void cancel();
+    // root mode: password for devel-su; rootModeChanged or rootFailed follow
+    Q_INVOKABLE void startRoot(const QString& password);
+    Q_INVOKABLE void stopRoot();
     // asks for the password (if needed) by reading the start of an encrypted entry
     Q_INVOKABLE void unlock(const QString& path);
 
@@ -118,6 +125,8 @@ signals:
     void errorChanged();
     void recentChanged();
     void passwordChanged();
+    void rootModeChanged();
+    void rootFailed(const QString& message);
     void passwordRequested(bool wrong);
     void textReady(const QString& path, const QString& text, bool truncated, bool binary, const QString& error);
     // kind: list, extract, open, remove, rename, folder, add, create
@@ -160,6 +169,8 @@ private:
     qint64 m_totalSize = 0;
     qint64 m_fileSize = 0;
     int m_revision = 0;
+    QString m_readOnlyReason;
+    bool m_rootStarting = false;
 
     bool m_busy = false;
     QString m_job;

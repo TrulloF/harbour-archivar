@@ -84,10 +84,15 @@ ApplicationWindow {
             if (Archive.busy && Archive.cancellable)
                 progressTimer.restart()
         }
+        onRootFailed: pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Root-Modus", text: message })
+        onRootModeChanged: {
+            if (!Archive.rootStarting)
+                Notices.show(Archive.rootMode ? "Root-Modus an" : "Root-Modus aus", Notice.Short, Notice.Bottom)
+        }
         onPasswordRequested: pushWhenIdle(Qt.resolvedUrl("pages/PasswordDialog.qml"), { wrong: wrong })
         onJobFinished: {
             // list, text, unlock and password are handled by the pages
-            if (kind === "list" || kind === "unlock" || kind === "password")
+            if (kind === "list" || kind === "unlock" || kind === "password" || (kind === "root" && ok))
                 return
             if (!ok) {
                 pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Fehler", text: message })

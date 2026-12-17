@@ -133,6 +133,11 @@ Page {
             busy: Archive.busy
             visible: Archive.isOpen
             MenuItem {
+                visible: Archive.isOpen && !Archive.writable && !Archive.rootMode && Archive.readOnlyReason.indexOf("Root-Modus") >= 0
+                text: "Im Root-Modus bearbeiten"
+                onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
+            }
+            MenuItem {
                 text: "Eigenschaften"
                 onClicked: pageStack.push(Qt.resolvedUrl("PropertiesPage.qml"))
             }
@@ -292,6 +297,8 @@ Page {
         running: Archive.loading
         text: "Lese Archiv …"
     }
+
+    RootBanner {}
 
     DockedPanel {
         id: panel

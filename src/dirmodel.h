@@ -5,7 +5,7 @@
 // choose files to pack or add, choose where to extract).
 
 #include <QAbstractListModel>
-#include <QFileInfo>
+#include <QDateTime>
 #include <QVector>
 
 class DirModel : public QAbstractListModel
@@ -33,8 +33,8 @@ public:
     void setShowHidden(bool s);
     bool foldersOnly() const { return m_foldersOnly; }
     void setFoldersOnly(bool f);
-    bool readable() const;
-    bool writable() const;
+    bool readable() const { return m_readable; }
+    bool writable() const { return m_writable; }
 
     Q_INVOKABLE void refresh();
     Q_INVOKABLE QString parentFolder() const;
@@ -55,7 +55,15 @@ private:
     QString m_folder;
     bool m_showHidden = false;
     bool m_foldersOnly = false;
-    QVector<QFileInfo> m_items;
+    struct Item {
+        QString name;
+        bool isDir;
+        qint64 size;
+        QDateTime modified;
+    };
+    QVector<Item> m_items;
+    bool m_readable = true;
+    bool m_writable = true;
 };
 
 #endif

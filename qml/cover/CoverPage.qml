@@ -30,7 +30,7 @@ CoverBackground {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             visible: Archive.isOpen && !Archive.busy
-            text: Archive.fileCount + " Dateien"
+            text: Archive.fileCount + " Dateien" + (Archive.rootMode ? " · ROOT" : "")
             font.pixelSize: Theme.fontSizeSmall
             color: Theme.secondaryColor
         }

@@ -9,6 +9,11 @@ Page {
 
     DirModel { id: dirModel }
 
+    Connections {
+        target: Archive
+        onRootModeChanged: dirModel.refresh()
+    }
+
     onStatusChanged: if (status === PageStatus.Activating) dirModel.refresh()
 
     SilicaListView {
@@ -46,6 +51,16 @@ Page {
 
         PullDownMenu {
             MenuItem {
+                visible: !Archive.rootMode && !Archive.rootStarting && !Archive.busy
+                text: "Root-Modus starten"
+                onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
+            }
+            MenuItem {
+                visible: Archive.rootMode && !Archive.busy
+                text: "Root-Modus beenden"
+                onClicked: Archive.stopRoot()
+            }
+            MenuItem {
                 text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
                 onClicked: dirModel.showHidden = !dirModel.showHidden
             }
@@ -70,7 +85,9 @@ Page {
         ViewPlaceholder {
             enabled: list.count === 0
             text: dirModel.readable ? "Leerer Ordner" : "Kein Zugriff auf diesen Ordner"
+            hintText: !dirModel.readable && !Archive.rootMode ? "Im Root-Modus geht es (Menü)" : ""
         }
         VerticalScrollDecorator {}
     }
+    RootBanner {}
 }

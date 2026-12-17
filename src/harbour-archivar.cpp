@@ -18,6 +18,10 @@
 #include "archiveimageprovider.h"
 #include "archivesession.h"
 #include "dirmodel.h"
+#include "rootmode.h"
+#include "locale.h"
+
+#include <cstdlib>
 
 static ArchiveSession* s_session = nullptr;
 
@@ -32,11 +36,12 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
     // the launcher hands out umask 0; extracted files get normal permissions
     umask(022);
     // libarchive converts file names through the locale: make it UTF-8
-    setlocale(LC_ALL, "");
-    if (strcmp(nl_langinfo(CODESET), "UTF-8") != 0) {
-        if (!setlocale(LC_CTYPE, "C.UTF-8"))
-            setlocale(LC_CTYPE, "en_US.UTF-8");
-    }
+    ensureUtf8Locale();
+
+    // root helper, started by the app through devel-su: no window, talks
+    // only over the inherited socket (fd 3)
+    if (argc == 3 && qstrcmp(argv[1], "--root-helper") == 0)
+        return runRootHelper(atoi(argv[2]));
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
 

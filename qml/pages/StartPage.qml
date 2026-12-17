@@ -28,6 +28,17 @@ Page {
         }
 
         PullDownMenu {
+            busy: Archive.rootStarting
+            MenuItem {
+                visible: !Archive.rootMode && !Archive.rootStarting && !Archive.busy
+                text: "Root-Modus starten"
+                onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
+            }
+            MenuItem {
+                visible: Archive.rootMode && !Archive.busy
+                text: "Root-Modus beenden"
+                onClicked: Archive.stopRoot()
+            }
             MenuItem {
                 text: "Neues Archiv erstellen"
                 onClicked: pageStack.push(Qt.resolvedUrl("PickDialog.qml"), {
@@ -104,4 +115,5 @@ Page {
         }
         VerticalScrollDecorator {}
     }
+    RootBanner {}
 }

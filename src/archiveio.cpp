@@ -392,7 +392,24 @@ bool verify(const QString& file, const QByteArray& pass, int* count, QString* er
 }
 
 // The final step of rewrite/create: check the new file, then move it in place
-bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, int expected, int keepModeOf, QString* err)
+// As root, files we create get an ordinary owner instead of root: a changed
+// archive keeps its owner, a new one gets the owner of its folder.
+void giveTo(const QString& path, const struct stat& owner)
+{
+    if (::geteuid() != 0 || owner.st_uid == 0)
+        return;
+    if (::lchown(QFile::encodeName(path).constData(), owner.st_uid, owner.st_gid) != 0) {
+        // not fatal: the file is complete, it only stays root's
+    }
+}
+
+bool statOf(const QString& path, struct stat* st)
+{
+    return ::stat(QFile::encodeName(path).constData(), st) == 0;
+}
+
+bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, int expected, int keepModeOf,
+            const struct stat* owner, QString* err)
 {
     int count = 0;
     QString verr;
@@ -408,6 +425,8 @@ bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, in
     }
     if (keepModeOf >= 0)
         ::chmod(QFile::encodeName(tmp.fileName()).constData(), mode_t(keepModeOf));
+    if (owner)
+        giveTo(tmp.fileName(), *owner);
     if (::rename(QFile::encodeName(tmp.fileName()).constData(), QFile::encodeName(dest).constData()) != 0) {
         if (err)
             *err = QStringLiteral("Kann die neue Datei nicht an ihren Platz bringen: %1").arg(QString::fromLocal8Bit(strerror(errno)));
@@ -568,6 +587,16 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
     const qint64 total = QFileInfo(file).size();
     const QString base = QDir(destDir).absolutePath();
     ExtractResult res;
+    // as root: everything we create gets the owner of the nearest folder that
+    // already exists (otherwise files in a user's folder would belong to root)
+    QSet<QString> created;
+    struct stat owner;
+    QString existing = base;
+    while (!QFileInfo::exists(existing) && existing != QLatin1String("/")) {
+        created.insert(existing);
+        existing = QFileInfo(existing).absolutePath();
+    }
+    const bool chownCreated = ::geteuid() == 0 && statOf(existing, &owner) && owner.st_uid != 0;
     QString failure;
 
     auto selected = [&](const QString& p) {
@@ -647,10 +676,20 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
         }
         if (!dir)
             ++res.written;
+        if (chownCreated) {
+            QString p = target;
+            while (p.startsWith(base) && p != base && !created.contains(p)) {
+                created.insert(p);
+                p = QFileInfo(p).absolutePath();
+            }
+        }
         return true;
     });
-    archive_write_close(disk);
+    archive_write_close(disk); // sets folder times, so owners after this
     archive_write_free(disk);
+    if (chownCreated)
+        for (const QString& p : created)
+            giveTo(p, owner);
     if (result)
         *result = res;
     if (!failure.isEmpty()) {
@@ -812,8 +851,8 @@ bool rewrite(const QString& file, const QByteArray& pass, const Changes& changes
         return false;
     }
     struct stat st;
-    const int mode = ::stat(QFile::encodeName(file).constData(), &st) == 0 ? int(st.st_mode & 07777) : -1;
-    return commit(tmp, file, pass, written, mode, err);
+    const bool haveStat = statOf(file, &st);
+    return commit(tmp, file, pass, written, haveStat ? int(st.st_mode & 07777) : -1, haveStat ? &st : nullptr, err);
 }
 
 bool create(const QString& dest, const QString& format, const QStringList& sources,
@@ -868,7 +907,9 @@ bool create(const QString& dest, const QString& format, const QStringList& sourc
             *err = failure;
         return false;
     }
-    return commit(tmp, dest, zipPassword, items.size(), 0644, err);
+    struct stat folder;
+    const bool haveFolder = statOf(QFileInfo(dest).absolutePath(), &folder);
+    return commit(tmp, dest, zipPassword, items.size(), 0644, haveFolder ? &folder : nullptr, err);
 }
 
 } // namespace ArchiveIO

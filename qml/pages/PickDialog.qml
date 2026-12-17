@@ -33,6 +33,11 @@ Dialog {
         foldersOnly: dialog.mode === "folder"
     }
 
+    Connections {
+        target: Archive
+        onRootModeChanged: dirModel.refresh()
+    }
+
     SilicaListView {
         id: list
         anchors.fill: parent
@@ -148,6 +153,7 @@ Dialog {
         }
         VerticalScrollDecorator {}
     }
+    RootBanner {}
 
     Component {
         id: newFolderDialog

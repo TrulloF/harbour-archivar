@@ -7,18 +7,23 @@ QMAKE_LFLAGS += -rdynamic
 
 # libarchive from the system (zip, 7z, tar, rar, iso …); plain LIBS, PKGCONFIG
 # would disturb sailfishapp
-LIBS += -larchive
+LIBS += -larchive -lutil
 
 SOURCES += src/harbour-archivar.cpp \
     src/archiveio.cpp \
     src/archivesession.cpp \
     src/archiveimageprovider.cpp \
-    src/dirmodel.cpp
+    src/dirmodel.cpp \
+    src/backend.cpp \
+    src/rootmode.cpp
 
 HEADERS += src/archiveio.h \
     src/archivesession.h \
     src/archiveimageprovider.h \
-    src/dirmodel.h
+    src/dirmodel.h \
+    src/backend.h \
+    src/rootmode.h \
+    src/locale.h
 
 DISTFILES += qml/harbour-archivar.qml \
     qml/cover/CoverPage.qml \

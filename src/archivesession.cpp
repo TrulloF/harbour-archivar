@@ -1,4 +1,6 @@
 #include "archivesession.h"
+#include "backend.h"
+#include "rootmode.h"
 
 #include <QCollator>
 #include <QDateTime>
@@ -181,20 +183,12 @@ QString ArchiveSession::formatDetail() const
 
 bool ArchiveSession::writable() const
 {
-    return m_listed && ArchiveIO::canWrite(m_info, nullptr) && QFileInfo(QFileInfo(m_path).absolutePath()).isWritable()
-        && QFileInfo(m_path).isWritable();
+    return m_listed && m_readOnlyReason.isEmpty();
 }
 
 QString ArchiveSession::readOnlyReason() const
 {
-    if (!m_listed)
-        return QString();
-    QString why;
-    if (!ArchiveIO::canWrite(m_info, &why))
-        return why;
-    if (!QFileInfo(m_path).isWritable() || !QFileInfo(QFileInfo(m_path).absolutePath()).isWritable())
-        return QStringLiteral("Keine Schreibrechte für die Datei oder ihren Ordner.");
-    return QString();
+    return m_listed ? m_readOnlyReason : QString();
 }
 
 bool ArchiveSession::fastAccess() const
@@ -232,8 +226,10 @@ void ArchiveSession::setError(const QString& e)
 ArchiveIO::Progress ArchiveSession::progressFn()
 {
     return [this](qint64 done, qint64 total) {
-        m_done = done;
-        m_total = total;
+        if (done >= 0) { // -1: only asking whether to go on
+            m_done = done;
+            m_total = total;
+        }
         return !m_cancel.load();
     };
 }
@@ -302,7 +298,7 @@ void ArchiveSession::unlock(const QString& path)
     run(QStringLiteral("unlock"), QString(),
         [file, pass, path]() {
             Result r;
-            r.ok = ArchiveIO::readEntry(file, pass, path, 1, &r.data, &r.truncated, &r.error);
+            r.ok = backend()->readEntry(file, pass, path, 1, &r.data, &r.truncated, &r.error);
             return r;
         },
         [this](const Result& r) { emit jobFinished(QStringLiteral("unlock"), r.ok, r.ok ? QString() : friendly(r.error)); },
@@ -311,7 +307,7 @@ void ArchiveSession::unlock(const QString& path)
 
 bool ArchiveSession::fileExists(const QString& path) const
 {
-    return QFileInfo::exists(path);
+    return backend()->exists({ path }).value(0);
 }
 
 QString ArchiveSession::folderOf(const QString& path) const
@@ -378,7 +374,7 @@ void ArchiveSession::relist(const QString& kind, const QString& message)
     run(QStringLiteral("list"), QStringLiteral("Lese Archiv …"),
         [file, pass]() {
             Result r;
-            r.ok = ArchiveIO::list(file, pass, &r.entries, &r.info, &r.error);
+            r.ok = backend()->list(file, pass, &r.entries, &r.info, &r.error);
             return r;
         },
         [this, kind, message](const Result& r) {
@@ -415,6 +411,15 @@ void ArchiveSession::applyListing(const Result& r)
         }
     }
     m_fileSize = QFileInfo(m_path).size();
+    // checked once here: in root mode every check is a call to the helper
+    QString why;
+    if (!ArchiveIO::canWrite(m_info, &why))
+        m_readOnlyReason = why;
+    else if (!backend()->writable(m_path) || !backend()->writable(QFileInfo(m_path).absolutePath()))
+        m_readOnlyReason = backend()->isRoot() ? QStringLiteral("Die Datei oder ihr Ordner ist schreibgeschützt.")
+                                               : QStringLiteral("Keine Schreibrechte für die Datei oder ihren Ordner. Im Root-Modus geht es vielleicht.");
+    else
+        m_readOnlyReason.clear();
     m_listed = true;
     ++m_revision;
     emit openedChanged();
@@ -499,7 +504,7 @@ QString ArchiveSession::defaultExtractDir() const
 
 int ArchiveSession::conflicts(const QStringList& paths, const QString& strip, const QString& dest) const
 {
-    int n = 0;
+    QStringList targets;
     for (const ArchiveIO::Entry& e : m_entries) {
         if (e.dir)
             continue;
@@ -509,9 +514,16 @@ int ArchiveSession::conflicts(const QStringList& paths, const QString& strip, co
         if (!sel)
             continue;
         const QString rel = (!strip.isEmpty() && ArchiveIO::isUnder(e.path, strip)) ? e.path.mid(strip.size() + 1) : e.path;
-        if (QFileInfo::exists(dest + QLatin1Char('/') + rel))
-            ++n;
+        targets << dest + QLatin1Char('/') + rel;
     }
+    if (targets.isEmpty())
+        return 0;
+    // one question to the helper instead of one per file
+    if (!backend()->exists({ dest }).value(0))
+        return 0;
+    int n = 0;
+    for (bool b : backend()->exists(targets))
+        n += b ? 1 : 0;
     return n;
 }
 
@@ -601,7 +613,7 @@ void ArchiveSession::loadText(const QString& path)
     run(QStringLiteral("text"), QString(),
         [file, pass, path]() {
             Result r;
-            r.ok = ArchiveIO::readEntry(file, pass, path, kTextLimit, &r.data, &r.truncated, &r.error);
+            r.ok = backend()->readEntry(file, pass, path, kTextLimit, &r.data, &r.truncated, &r.error);
             return r;
         },
         [this, path](const Result& r) {
@@ -636,7 +648,7 @@ void ArchiveSession::extract(const QStringList& paths, const QString& strip, con
     run(QStringLiteral("extract"), QStringLiteral("Entpacke …"),
         [=]() {
             Result r;
-            r.ok = ArchiveIO::extract(file, pass, paths, strip, dest, overwrite, progress, &r.extracted, &r.error);
+            r.ok = backend()->extract(file, pass, paths, strip, dest, overwrite, progress, &r.extracted, &r.error);
             return r;
         },
         [this, dest](const Result& r) {
@@ -664,7 +676,7 @@ void ArchiveSession::openExternally(const QString& path)
         [=]() {
             Result r;
             QDir().mkpath(dest);
-            r.ok = ArchiveIO::extract(file, pass, { path }, strip, dest, true, progress, &r.extracted, &r.error);
+            r.ok = backend()->extract(file, pass, { path }, strip, dest, true, progress, &r.extracted, &r.error);
             return r;
         },
         [this, dest, path](const Result& r) {
@@ -689,7 +701,7 @@ void ArchiveSession::rewrite(const QString& kind, const QString& text, const Arc
     run(kind, text,
         [=]() {
             Result r;
-            r.ok = ArchiveIO::rewrite(file, pass, c, progress, &r.error);
+            r.ok = backend()->rewrite(file, pass, c, progress, &r.error);
             return r;
         },
         [this, kind, okMessage](const Result& r) {
@@ -745,7 +757,7 @@ void ArchiveSession::create(const QString& dest, const QString& format, const QS
     run(QStringLiteral("create"), QStringLiteral("Packe …"),
         [=]() {
             Result r;
-            r.ok = ArchiveIO::create(dest, format, sources, pw, progress, &r.error);
+            r.ok = backend()->create(dest, format, sources, pw, progress, &r.error);
             return r;
         },
         [this, dest](const Result& r) {
@@ -784,15 +796,76 @@ void ArchiveSession::forgetRecent(const QString& path)
 QVariantList ArchiveSession::recent() const
 {
     QVariantList out;
-    for (const QString& p : settings()->value(QStringLiteral("recent")).toStringList()) {
+    const QStringList list = settings()->value(QStringLiteral("recent")).toStringList();
+    const QVector<bool> there = backend()->exists(list);
+    for (int i = 0; i < list.size(); ++i) {
+        const QString& p = list.at(i);
         const QFileInfo fi(p);
         QVariantMap m;
         m.insert(QStringLiteral("path"), p);
         m.insert(QStringLiteral("name"), fi.fileName());
         m.insert(QStringLiteral("folder"), fi.absolutePath());
-        m.insert(QStringLiteral("exists"), fi.exists());
+        m.insert(QStringLiteral("exists"), there.value(i));
         m.insert(QStringLiteral("size"), fi.size());
         out << m;
     }
     return out;
+}
+
+// ------------------------------------------------------------------ root
+
+bool ArchiveSession::rootMode() const
+{
+    return backend()->isRoot();
+}
+
+void ArchiveSession::startRoot(const QString& password)
+{
+    if (m_rootStarting || rootMode() || m_busy)
+        return;
+    m_rootStarting = true;
+    emit rootModeChanged();
+    auto* watcher = new QFutureWatcher<RootLaunch>(this);
+    connect(watcher, &QFutureWatcher<RootLaunch>::finished, this, [this, watcher]() {
+        const RootLaunch launch = watcher->result();
+        watcher->deleteLater();
+        m_rootStarting = false;
+        if (!launch.ok) {
+            emit rootModeChanged();
+            emit rootFailed(launch.error);
+            return;
+        }
+        auto remote = std::make_shared<RemoteBackend>(launch);
+        RemoteBackend* raw = remote.get();
+        connect(raw, &RemoteBackend::died, this, [this, raw]() {
+            // only if it is still the one in use (stopRoot closes it on purpose)
+            if (backend().get() != raw)
+                return;
+            setBackend(nullptr);
+            emit rootModeChanged();
+            emit rootFailed(QStringLiteral("Der Root-Hilfsprozess wurde beendet. Archivar arbeitet wieder als normaler Benutzer."));
+        }, Qt::QueuedConnection);
+        setBackend(remote);
+        emit rootModeChanged();
+        emit recentChanged();
+        if (!m_path.isEmpty())
+            relist(QStringLiteral("root"), QString());
+    });
+    auto pw = std::make_shared<QByteArray>(password.toUtf8());
+    watcher->setFuture(QtConcurrent::run([pw]() {
+        const RootLaunch r = launchRootHelper(*pw);
+        pw->fill('\0');
+        return r;
+    }));
+}
+
+void ArchiveSession::stopRoot()
+{
+    if (!rootMode() || m_busy)
+        return;
+    setBackend(nullptr); // the helper ends when the last holder lets go
+    emit rootModeChanged();
+    emit recentChanged();
+    if (!m_path.isEmpty())
+        relist(QStringLiteral("root"), QString());
 }

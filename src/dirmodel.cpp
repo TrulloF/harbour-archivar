@@ -1,5 +1,6 @@
 #include "dirmodel.h"
 #include "archivesession.h"
+#include "backend.h"
 
 #include <QCollator>
 #include <QDateTime>
@@ -21,15 +22,15 @@ QVariant DirModel::data(const QModelIndex& index, int role) const
 {
     if (!index.isValid() || index.row() >= m_items.size())
         return QVariant();
-    const QFileInfo& fi = m_items.at(index.row());
+    const Item& it = m_items.at(index.row());
     switch (role) {
-    case NameRole: return fi.fileName();
-    case PathRole: return fi.absoluteFilePath();
-    case IsDirRole: return fi.isDir();
-    case SizeRole: return fi.isDir() ? 0 : fi.size();
-    case ModifiedRole: return fi.lastModified();
-    case IsArchiveRole: return !fi.isDir() && ArchiveSession::isArchiveName(fi.fileName());
-    case KindRole: return fi.isDir() ? QStringLiteral("folder") : ArchiveSession::kindOf(fi.fileName());
+    case NameRole: return it.name;
+    case PathRole: return m_folder == QLatin1String("/") ? QLatin1Char('/') + it.name : m_folder + QLatin1Char('/') + it.name;
+    case IsDirRole: return it.isDir;
+    case SizeRole: return it.size;
+    case ModifiedRole: return it.modified;
+    case IsArchiveRole: return !it.isDir && ArchiveSession::isArchiveName(it.name);
+    case KindRole: return it.isDir ? QStringLiteral("folder") : ArchiveSession::kindOf(it.name);
     default: return QVariant();
     }
 }
@@ -68,36 +69,29 @@ void DirModel::setFoldersOnly(bool f)
     refresh();
 }
 
-bool DirModel::readable() const
-{
-    return QFileInfo(m_folder).isReadable();
-}
-
-bool DirModel::writable() const
-{
-    return QFileInfo(m_folder).isWritable();
-}
-
 void DirModel::refresh()
 {
+    // through the backend: in root mode the helper lists folders the user cannot read
+    const auto b = backend();
+    bool readable = false;
+    const QVariantList list = b->dir(m_folder, m_showHidden, m_foldersOnly, &readable);
+    const bool writable = b->writable(m_folder);
     beginResetModel();
-    QDir::Filters filters = QDir::NoDotAndDotDot | QDir::AllDirs;
-    if (!m_foldersOnly)
-        filters |= QDir::Files;
-    if (m_showHidden)
-        filters |= QDir::Hidden | QDir::System;
-    QFileInfoList list = QDir(m_folder).entryInfoList(filters, QDir::NoSort);
-    QCollator coll;
-    coll.setNumericMode(true);
-    coll.setCaseSensitivity(Qt::CaseInsensitive);
-    std::sort(list.begin(), list.end(), [&](const QFileInfo& a, const QFileInfo& b) {
-        if (a.isDir() != b.isDir())
-            return a.isDir();
-        return coll.compare(a.fileName(), b.fileName()) < 0;
-    });
-    m_items = list.toVector();
+    m_items.clear();
+    m_items.reserve(list.size());
+    for (const QVariant& v : list) {
+        const QVariantMap m = v.toMap();
+        m_items.append({ m.value(QStringLiteral("name")).toString(), m.value(QStringLiteral("isDir")).toBool(),
+                         m.value(QStringLiteral("size")).toLongLong(),
+                         QDateTime::fromMSecsSinceEpoch(m.value(QStringLiteral("modified")).toLongLong()) });
+    }
     endResetModel();
     emit countChanged();
+    if (readable != m_readable || writable != m_writable) {
+        m_readable = readable;
+        m_writable = writable;
+        emit folderChanged();
+    }
 }
 
 QString DirModel::parentFolder() const
@@ -145,18 +139,15 @@ QString DirModel::makeFolder(const QString& name)
     const QString n = name.trimmed();
     if (n.isEmpty() || n.contains(QLatin1Char('/')) || n == QLatin1String(".") || n == QLatin1String(".."))
         return QStringLiteral("Ungültiger Name");
-    QDir d(m_folder);
-    if (d.exists(n))
-        return QStringLiteral("Diesen Namen gibt es hier schon");
-    if (!d.mkdir(n))
-        return QStringLiteral("Ordner kann hier nicht angelegt werden");
-    refresh();
-    return QString();
+    const QString err = backend()->mkdir(m_folder == QLatin1String("/") ? QLatin1Char('/') + n : m_folder + QLatin1Char('/') + n);
+    if (err.isEmpty())
+        refresh();
+    return err;
 }
 
 bool DirModel::fileExists(const QString& path) const
 {
-    return QFileInfo::exists(path);
+    return backend()->exists({ path }).value(0);
 }
 
 QString DirModel::fileName(const QString& path) const
