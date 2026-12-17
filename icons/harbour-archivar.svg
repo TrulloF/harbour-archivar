@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="172" height="172" viewBox="0 0 172 172">
+<defs>
+<linearGradient id="arc-g" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#8fa6c4"/>
+<stop offset="1" stop-color="#25324a"/>
+</linearGradient>
+<linearGradient id="arc-h" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#fff" stop-opacity=".14"/>
+<stop offset="1" stop-color="#fff" stop-opacity=".34"/>
+</linearGradient>
+<mask id="arc-m">
+<rect width="172" height="172" fill="#fff"/>
+<rect x="70" y="82" width="32" height="10" rx="5" fill="#000"/>
+<rect x="40" y="64" width="92" height="6" fill="#000"/>
+</mask>
+</defs>
+<path d="M0,0 H86 A86,86 0 0 1 172,86 A86,86 0 0 1 86,172 H0 Z" fill="url(#arc-g)"/>
+<path d="M20,20 H86 A66,66 0 0 1 152,86 A66,66 0 0 1 86,152 H20 Z" fill="url(#arc-h)"/>
+<g transform="translate(86 86) scale(0.8) translate(-86 -86)" fill="#fff" mask="url(#arc-m)">
+<rect x="38" y="44" width="96" height="24" rx="5"/>
+<path d="M44,66 H128 V122 A6,6 0 0 1 122,128 H50 A6,6 0 0 1 44,122 Z"/>
+</g>
+</svg>

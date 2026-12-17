@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+X-Nemo-Application-Type=silica-qt5
+Icon=harbour-archivar
+Exec=harbour-archivar %f
+Name=Archivar
+Comment=Archives: view, extract, change, create
+Comment[de]=Archive ansehen, entpacken, ändern, erstellen
+# a second archive opened from a file manager gets its own window
+X-Nemo-Single-Instance=no
+MimeType=application/zip;application/x-zip-compressed;application/x-7z-compressed;application/x-tar;application/x-compressed-tar;application/x-gzip;application/gzip;application/x-bzip-compressed-tar;application/x-bzip2;application/x-xz-compressed-tar;application/x-xz;application/zstd;application/x-zstd-compressed-tar;application/vnd.rar;application/x-rar;application/x-rar-compressed;application/x-cd-image;application/x-iso9660-image;application/x-cpio;application/java-archive;application/x-java-archive;application/vnd.comicbook+zip;application/vnd.comicbook-rar;
+
+[X-Sailjail]
+OrganizationName=io.github.trullof
+ApplicationName=harbour-archivar
+# opens and writes archives anywhere: home, memory card, ~/Remote
+Sandboxing=Disabled

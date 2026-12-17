@@ -1,0 +1,45 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+
+// One row of the file system browser (uses the DirModel roles)
+ListItem {
+    id: item
+    property bool selected: false
+    property bool dimmed: !model.isDir && !model.isArchive
+
+    contentHeight: Theme.itemSizeSmall
+    highlighted: down || selected
+
+    Image {
+        id: icon
+        x: Theme.horizontalPageMargin
+        anchors.verticalCenter: parent.verticalCenter
+        source: app.iconFor(model.kind)
+        width: Theme.iconSizeMedium
+        height: width
+        sourceSize.width: width
+        opacity: item.dimmed ? 0.5 : 1
+    }
+    Column {
+        anchors {
+            left: icon.right
+            leftMargin: Theme.paddingMedium
+            right: parent.right
+            rightMargin: Theme.horizontalPageMargin
+            verticalCenter: parent.verticalCenter
+        }
+        Label {
+            width: parent.width
+            text: model.name
+            truncationMode: TruncationMode.Fade
+            color: item.highlighted ? Theme.highlightColor : (item.dimmed ? Theme.secondaryColor : Theme.primaryColor)
+        }
+        Label {
+            width: parent.width
+            visible: !model.isDir
+            text: app.sizeText(model.size) + " · " + Format.formatDate(model.modified, Formatter.DateMedium)
+            font.pixelSize: Theme.fontSizeExtraSmall
+            color: item.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
+        }
+    }
+}

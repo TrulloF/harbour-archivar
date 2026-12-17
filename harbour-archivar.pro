@@ -1,0 +1,29 @@
+TARGET = harbour-archivar
+
+CONFIG += sailfishapp c++11
+QT += quick concurrent
+
+QMAKE_LFLAGS += -rdynamic
+
+# libarchive from the system (zip, 7z, tar, rar, iso …); plain LIBS, PKGCONFIG
+# would disturb sailfishapp
+LIBS += -larchive
+
+SOURCES += src/harbour-archivar.cpp \
+    src/archiveio.cpp \
+    src/archivesession.cpp \
+    src/archiveimageprovider.cpp \
+    src/dirmodel.cpp
+
+HEADERS += src/archiveio.h \
+    src/archivesession.h \
+    src/archiveimageprovider.h \
+    src/dirmodel.h
+
+DISTFILES += qml/harbour-archivar.qml \
+    qml/cover/CoverPage.qml \
+    qml/pages/*.qml \
+    rpm/harbour-archivar.spec \
+    harbour-archivar.desktop
+
+SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172

@@ -1,0 +1,76 @@
+import QtQuick 2.0
+import Sailfish.Silica 1.0
+import Archivar 1.0
+
+// Browse the file system and open an archive
+Page {
+    id: page
+    property alias folder: dirModel.folder
+
+    DirModel { id: dirModel }
+
+    onStatusChanged: if (status === PageStatus.Activating) dirModel.refresh()
+
+    SilicaListView {
+        id: list
+        anchors.fill: parent
+        model: dirModel
+
+        header: Column {
+            width: parent.width
+            PageHeader {
+                title: app.lastPart(dirModel.folder) || "/"
+                description: dirModel.folder
+            }
+            BackgroundItem {
+                visible: dirModel.folder !== "/"
+                height: Theme.itemSizeSmall
+                onClicked: dirModel.folder = dirModel.parentFolder()
+                Image {
+                    id: upIcon
+                    x: Theme.horizontalPageMargin
+                    anchors.verticalCenter: parent.verticalCenter
+                    source: "image://theme/icon-m-up"
+                }
+                Label {
+                    anchors {
+                        left: upIcon.right
+                        leftMargin: Theme.paddingMedium
+                        verticalCenter: parent.verticalCenter
+                    }
+                    text: "Übergeordneter Ordner"
+                    color: parent.highlighted ? Theme.highlightColor : Theme.primaryColor
+                }
+            }
+        }
+
+        PullDownMenu {
+            MenuItem {
+                text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
+                onClicked: dirModel.showHidden = !dirModel.showHidden
+            }
+            Repeater {
+                model: dirModel.places()
+                MenuItem {
+                    text: modelData.name
+                    onClicked: dirModel.folder = modelData.path
+                }
+            }
+        }
+
+        delegate: FileItem {
+            onClicked: {
+                if (model.isDir)
+                    dirModel.folder = model.path
+                else
+                    app.openArchive(model.path)
+            }
+        }
+
+        ViewPlaceholder {
+            enabled: list.count === 0
+            text: dirModel.readable ? "Leerer Ordner" : "Kein Zugriff auf diesen Ordner"
+        }
+        VerticalScrollDecorator {}
+    }
+}

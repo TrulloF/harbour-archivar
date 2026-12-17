@@ -1,0 +1,20 @@
+# Build artifacts
+Makefile
+*.o
+moc_*.cpp
+qrc_*.cpp
+/harbour-archivar
+RPMS/
+documentation.list
+.sfdk/
+
+# Qt Creator
+*.pro.user
+*.pro.user.*
+
+# Claude Code
+.claude/
+tests/*.o
+tests/Makefile
+tests/archivar-test
+tests/.qmake.stash
