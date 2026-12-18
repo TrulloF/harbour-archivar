@@ -62,6 +62,24 @@ Page {
             menu: Component {
                 ContextMenu {
                     MenuItem {
+                        visible: modelData.exists
+                        text: "Kopieren"
+                        enabled: !Archive.busy
+                        onClicked: app.transferDialog(modelData.path, false)
+                    }
+                    MenuItem {
+                        visible: modelData.exists
+                        text: "Verschieben"
+                        enabled: !Archive.busy
+                        onClicked: app.transferDialog(modelData.path, true)
+                    }
+                    MenuItem {
+                        visible: modelData.exists
+                        text: "Löschen"
+                        enabled: !Archive.busy
+                        onClicked: app.remorseDelete(page, modelData.path)
+                    }
+                    MenuItem {
                         text: "Aus der Liste entfernen"
                         onClicked: Archive.forgetRecent(modelData.path)
                     }

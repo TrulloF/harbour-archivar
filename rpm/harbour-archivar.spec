@@ -1,6 +1,6 @@
 Name:       harbour-archivar
 Summary:    Archive manager with previews
-Version:    0.3.1
+Version:    0.3.5
 Release:    1
 Group:      Qt/Qt
 License:    MIT

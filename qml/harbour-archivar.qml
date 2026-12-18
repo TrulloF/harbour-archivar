@@ -13,6 +13,7 @@ ApplicationWindow {
 
     property var pending: []
     property var deletions: []
+    property var remorseBars: [] // deletions still counting down
 
     function iconFor(kind) {
         // "-dark" is the white icon for dark ambiences, "-light" the black one
@@ -47,6 +48,43 @@ ApplicationWindow {
         list.push({ url: url, props: props || {} })
         pending = list
         idleTimer.start()
+    }
+
+    // copy or move a file or folder on disk: choose the destination
+    function transferDialog(path, move) {
+        pageStack.push(Qt.resolvedUrl("pages/PickDialog.qml"), {
+            mode: "folder",
+            folder: Archive.folderOf(path),
+            title: "„" + lastPart(path) + "“ " + (move ? "verschieben nach" : "kopieren nach"),
+            acceptLabel: move ? "Verschieben" : "Kopieren",
+            action: function(folder) { Archive.transferFile(path, folder, move) }
+        })
+    }
+
+    // The remorse time is the only safety net, there is no dialog before it. Every
+    // deletion has its own bar and its own time; the bars stack from top to bottom.
+    function remorseDelete(page, path) {
+        var bars = remorseBars.filter(function(p) { return p.owner === page })
+        var slot = 0
+        for (var i = 0; i < bars.length; ++i) {
+            if (path === bars[i].path || path.indexOf(bars[i].path + "/") === 0) {
+                Notices.show("Wird schon gelöscht", Notice.Short, Notice.Bottom)
+                return
+            }
+            slot = Math.max(slot, bars[i].slot + 1)
+        }
+        var bar = remorseComponent.createObject(page, { owner: page, path: path, slot: slot })
+        remorseBars = remorseBars.concat([bar])
+        bar.execute("Lösche „" + lastPart(path) + "“")
+    }
+
+    // The bars move up when one above them is gone, but never under a finger:
+    // the tap that saves a file would miss its bar.
+    function restackRemorse() {
+        if (remorseBars.some(function(p) { return p.down }))
+            return // onDownChanged comes back here
+        for (var i = 0; i < remorseBars.length; ++i)
+            remorseBars[i].slot = i
     }
 
     // after the remorse time; waits while another job runs (an archive opened meanwhile)
@@ -88,6 +126,58 @@ ApplicationWindow {
             var p = list.shift()
             pending = list
             pageStack.push(p.url, p.props)
+        }
+    }
+
+    Component {
+        id: remorseComponent
+        RemorsePopup {
+            id: bar
+            property Item owner
+            property string path
+            property int slot
+            property real place: slot
+            Behavior on place { NumberAnimation { duration: 200; easing.type: Easing.InOutQuad } }
+            property bool started
+            property bool due
+
+            // Silica calls this when the time is up or the bar is swiped away. When the
+            // page is left or the app closes it executes without it: that must not delete.
+            function _trigger() {
+                due = true
+                trigger()
+            }
+
+            function forget() {
+                remorseBars = remorseBars.filter(function(p) { return p !== bar })
+                restackRemorse()
+            }
+
+            transform: Translate { y: bar.place * (bar.height + Theme.paddingSmall) }
+            opacity: state === "inactive" ? 0 : 1
+            Behavior on opacity { FadeAnimation { duration: 150 } }
+
+            onDownChanged: if (!down) restackRemorse()
+            onTriggered: {
+                if (due)
+                    app.deleteFile(path)
+                else if (owner && remorseBars[0] === bar)
+                    Notices.show("Löschen abgebrochen", Notice.Short, Notice.Bottom)
+            }
+            onStateChanged: {
+                if (state === "active") {
+                    started = true
+                } else if (state === "" && started) {
+                    forget()
+                    destroy()
+                }
+            }
+            Component.onDestruction: {
+                forget()
+                // overlapping bars each remember it as hidden
+                if (owner && remorseBars.length === 0)
+                    owner.showNavigationIndicator = true
+            }
         }
     }
 
