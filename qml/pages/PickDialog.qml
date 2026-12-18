@@ -148,12 +148,14 @@ Dialog {
 
         ViewPlaceholder {
             enabled: list.count === 0
-            text: dirModel.readable ? (dialog.mode === "folder" ? "Keine Unterordner" : "Leerer Ordner")
-                                    : "Kein Zugriff auf diesen Ordner"
+            text: !dirModel.readable ? "Kein Zugriff auf diesen Ordner"
+                  : dialog.mode === "folder" ? (dirModel.onlyHidden ? "Nur versteckte Unterordner" : "Keine Unterordner")
+                  : (dirModel.onlyHidden ? "Nur versteckte Dateien" : "Leerer Ordner")
+            hintText: dirModel.onlyHidden ? "Im Menü „Versteckte Dateien zeigen“ wählen" : ""
         }
         VerticalScrollDecorator {}
     }
-    RootBanner {}
+    RootLabel {}
 
     Component {
         id: newFolderDialog

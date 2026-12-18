@@ -115,5 +115,5 @@ Page {
         }
         VerticalScrollDecorator {}
     }
-    RootBanner {}
+    RootLabel { view: list }
 }

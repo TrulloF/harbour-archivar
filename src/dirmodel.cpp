@@ -76,6 +76,8 @@ void DirModel::refresh()
     bool readable = false;
     const QVariantList list = b->dir(m_folder, m_showHidden, m_foldersOnly, &readable);
     const bool writable = b->writable(m_folder);
+    m_onlyHidden = list.isEmpty() && readable && !m_showHidden
+                   && !b->dir(m_folder, true, m_foldersOnly, nullptr).isEmpty();
     beginResetModel();
     m_items.clear();
     m_items.reserve(list.size());

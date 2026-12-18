@@ -298,7 +298,7 @@ Page {
         text: "Lese Archiv …"
     }
 
-    RootBanner {}
+    RootLabel { view: list }
 
     DockedPanel {
         id: panel

@@ -15,6 +15,7 @@ class DirModel : public QAbstractListModel
     Q_PROPERTY(bool showHidden READ showHidden WRITE setShowHidden NOTIFY showHiddenChanged)
     Q_PROPERTY(bool foldersOnly READ foldersOnly WRITE setFoldersOnly NOTIFY foldersOnlyChanged)
     Q_PROPERTY(int count READ rowCount NOTIFY countChanged)
+    Q_PROPERTY(bool onlyHidden READ onlyHidden NOTIFY countChanged)
     Q_PROPERTY(bool readable READ readable NOTIFY folderChanged)
     Q_PROPERTY(bool writable READ writable NOTIFY folderChanged)
 
@@ -33,6 +34,7 @@ public:
     void setShowHidden(bool s);
     bool foldersOnly() const { return m_foldersOnly; }
     void setFoldersOnly(bool f);
+    bool onlyHidden() const { return m_onlyHidden; } // looks empty, but has hidden entries
     bool readable() const { return m_readable; }
     bool writable() const { return m_writable; }
 
@@ -62,6 +64,7 @@ private:
         QDateTime modified;
     };
     QVector<Item> m_items;
+    bool m_onlyHidden = false;
     bool m_readable = true;
     bool m_writable = true;
 };

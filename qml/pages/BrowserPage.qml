@@ -84,10 +84,12 @@ Page {
 
         ViewPlaceholder {
             enabled: list.count === 0
-            text: dirModel.readable ? "Leerer Ordner" : "Kein Zugriff auf diesen Ordner"
-            hintText: !dirModel.readable && !Archive.rootMode ? "Im Root-Modus geht es (Menü)" : ""
+            text: !dirModel.readable ? "Kein Zugriff auf diesen Ordner"
+                  : dirModel.onlyHidden ? "Nur versteckte Dateien" : "Leerer Ordner"
+            hintText: !dirModel.readable ? (Archive.rootMode ? "" : "Im Root-Modus geht es (Menü)")
+                      : dirModel.onlyHidden ? "Im Menü „Versteckte Dateien zeigen“ wählen" : ""
         }
         VerticalScrollDecorator {}
     }
-    RootBanner {}
+    RootLabel { view: list }
 }
