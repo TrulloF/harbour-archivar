@@ -65,6 +65,11 @@ QImage ArchiveImageProvider::requestImage(const QString& id, QSize* size, const 
     }
 
     const QSize orig = reader.size();
+    // a tiny file can claim a huge picture; only JPEG and SVG are decoded
+    // straight to the smaller size, the others need all pixels in memory
+    const bool jpeg = reader.format() == "jpeg" || reader.format() == "jpg";
+    if (!vector && qint64(orig.width()) * orig.height() > Q_INT64_C(1000000) * (jpeg ? 400 : 120))
+        return QImage();
     if (orig.isValid() && (requestedSize.width() > 0 || requestedSize.height() > 0)) {
         QSize box(requestedSize.width() > 0 ? requestedSize.width() : INT_MAX / 4,
                   requestedSize.height() > 0 ? requestedSize.height() : INT_MAX / 4);

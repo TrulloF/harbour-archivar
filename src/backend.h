@@ -16,7 +16,7 @@ public:
     virtual bool isRoot() const = 0;
 
     virtual bool list(const QString& file, const QByteArray& pass, QVector<ArchiveIO::Entry>* out,
-                      ArchiveIO::Info* info, QString* err) = 0;
+                      ArchiveIO::Info* info, QString* err, const ArchiveIO::Progress& progress = nullptr) = 0;
     virtual bool readEntry(const QString& file, const QByteArray& pass, const QString& path, qint64 maxBytes,
                            QByteArray* data, bool* truncated, QString* err) = 0;
     virtual bool extract(const QString& file, const QByteArray& pass, const QStringList& paths, const QString& strip,
@@ -50,7 +50,7 @@ class LocalBackend : public Backend
 public:
     bool isRoot() const override { return false; }
     bool list(const QString& file, const QByteArray& pass, QVector<ArchiveIO::Entry>* out,
-              ArchiveIO::Info* info, QString* err) override;
+              ArchiveIO::Info* info, QString* err, const ArchiveIO::Progress& progress = nullptr) override;
     bool readEntry(const QString& file, const QByteArray& pass, const QString& path, qint64 maxBytes,
                    QByteArray* data, bool* truncated, QString* err) override;
     bool extract(const QString& file, const QByteArray& pass, const QStringList& paths, const QString& strip,

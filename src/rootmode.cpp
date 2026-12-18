@@ -4,6 +4,7 @@
 #include <QElapsedTimer>
 #include <QFileInfo>
 #include <QSocketNotifier>
+#include <QThreadPool>
 #include <QtConcurrent>
 
 #include <cerrno>
@@ -35,6 +36,30 @@ ArchiveIO::Progress throttled(const std::function<void(qint64, qint64)>& emitFn,
     };
 }
 
+// Waits for the child for at most ms. Once devel-su runs as root we may not
+// signal it, so an endless waitpid could hang the app.
+bool reap(pid_t pid, int ms)
+{
+    for (int waited = 0;; waited += 50) {
+        if (::waitpid(pid, nullptr, WNOHANG) != 0)
+            return true;
+        if (waited >= ms)
+            return false;
+        QThread::msleep(50);
+    }
+}
+
+void endChild(pid_t pid)
+{
+    if (reap(pid, 1000))
+        return;
+    ::kill(pid, SIGTERM);
+    if (reap(pid, 500))
+        return;
+    ::kill(pid, SIGKILL);
+    reap(pid, 500);
+}
+
 } // namespace
 
 // ================================================================ helper side
@@ -53,6 +78,14 @@ RootHelper::RootHelper(int fd, QObject* parent)
     hello.insert(QStringLiteral("op"), QStringLiteral("hello"));
     hello.insert(QStringLiteral("uid"), int(::geteuid()));
     send(hello);
+}
+
+void RootHelper::cancelAll()
+{
+    QMutexLocker lock(&m_mutex);
+    m_closing = true;
+    for (const auto& c : m_cancel)
+        *c = true;
 }
 
 void RootHelper::send(const QVariantMap& m)
@@ -75,6 +108,8 @@ void RootHelper::onRead()
         auto cancel = std::make_shared<std::atomic<bool>>(false);
         {
             QMutexLocker lock(&m_mutex);
+            if (m_closing)
+                return;
             m_cancel.insert(id, cancel);
         }
         QtConcurrent::run([this, req, cancel]() { handle(req, cancel); });
@@ -104,7 +139,7 @@ void RootHelper::handle(const QVariantMap& req, std::shared_ptr<std::atomic<bool
     if (op == QLatin1String("list")) {
         QVector<ArchiveIO::Entry> entries;
         ArchiveIO::Info info;
-        ok = local.list(file, pass, &entries, &info, &err);
+        ok = local.list(file, pass, &entries, &info, &err, progress);
         QVariantList l;
         for (const ArchiveIO::Entry& e : entries)
             l << Wire::fromEntry(e);
@@ -174,7 +209,11 @@ int runRootHelper(int fd)
     ::signal(SIGHUP, SIG_IGN);
     ::signal(SIGINT, SIG_IGN);
     RootHelper helper(fd);
-    return app.exec();
+    const int code = app.exec();
+    // the worker threads use helper: let them end before it is destroyed
+    helper.cancelAll();
+    QThreadPool::globalInstance()->waitForDone();
+    return code;
 }
 
 // ================================================================ app side
@@ -221,10 +260,10 @@ RootLaunch launchRootHelper(QByteArray password)
     timer.start();
     auto fail = [&](const QString& msg) {
         r.error = msg;
-        ::kill(pid, SIGKILL);
-        ::waitpid(pid, nullptr, 0);
+        // both ends closed: the helper quits by itself, also when it is root
         ::close(master);
         ::close(sv[0]);
+        endChild(pid);
         return r;
     };
 
@@ -343,13 +382,7 @@ RemoteBackend::~RemoteBackend()
     m_thread.quit();
     m_thread.wait(3000);
     // the helper ends when its socket closes; make sure, and reap it
-    for (int i = 0; i < 20; ++i) {
-        if (::waitpid(m_pid, nullptr, WNOHANG) != 0)
-            return;
-        QThread::msleep(50);
-    }
-    ::kill(m_pid, SIGTERM);
-    ::waitpid(m_pid, nullptr, 0);
+    endChild(m_pid);
 }
 
 bool RemoteBackend::alive() const
@@ -451,12 +484,12 @@ static bool result(const QVariantMap& r, QString* err)
 }
 
 bool RemoteBackend::list(const QString& file, const QByteArray& pass, QVector<ArchiveIO::Entry>* out,
-                         ArchiveIO::Info* info, QString* err)
+                         ArchiveIO::Info* info, QString* err, const ArchiveIO::Progress& progress)
 {
     QVariantMap q = request("list");
     q.insert(QStringLiteral("file"), file);
     q.insert(QStringLiteral("pass"), pass);
-    const QVariantMap r = call(q);
+    const QVariantMap r = call(q, progress);
     out->clear();
     for (const QVariant& v : r.value(QStringLiteral("entries")).toList())
         out->append(Wire::toEntry(v.toMap()));

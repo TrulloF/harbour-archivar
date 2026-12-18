@@ -5,12 +5,14 @@
 
 #include <QDateTime>
 #include <QDir>
-#include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
 #include <QTemporaryFile>
 
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/syscall.h>
 #include <unistd.h>
 #include <cstdio>
 #include <cstring>
@@ -270,41 +272,96 @@ struct DiskItem {
     QString arc;
     bool dir;
     qint64 size;
+    QString link; // target when it is a symbolic link
 };
 
-// Files and folders to add, with their paths in the archive
-QVector<DiskItem> collect(const QStringList& sources, const QString& target, QString* err)
+// What is left out, for the message after packing
+struct Skipped {
+    Skipped() : count(0) {}
+    int count;
+    QString first;
+    QString text() const
+    {
+        if (count == 0)
+            return QString();
+        return count == 1 ? QStringLiteral("Ausgelassen (Socket, Pipe oder Gerät): %1").arg(first)
+                          : QStringLiteral("%1 Einträge ausgelassen (Sockets, Pipes oder Geräte), z. B. %2").arg(count).arg(first);
+    }
+};
+
+// Everything below a folder. Links are stored as links. An unreadable folder
+// is an error: an archive that silently lacks files is dangerous when the
+// originals are deleted afterwards.
+bool collectFolder(const QString& disk, const QString& arc, QVector<DiskItem>* items, Skipped* skipped, QString* err)
 {
-    QVector<DiskItem> items;
+    const QFileInfo self(disk);
+    if (!self.isReadable() || !self.isExecutable()) {
+        if (err)
+            *err = QStringLiteral("Der Ordner %1 kann nicht gelesen werden. Es wurde nichts gepackt.").arg(disk);
+        return false;
+    }
+    const QFileInfoList list = QDir(disk).entryInfoList(
+        QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDir::Name);
+    for (const QFileInfo& ci : list) {
+        const QString p = disk + QLatin1Char('/') + ci.fileName();
+        const QString a = arc + QLatin1Char('/') + ci.fileName();
+        struct stat st;
+        if (::lstat(QFile::encodeName(p).constData(), &st) != 0) {
+            if (err)
+                *err = QStringLiteral("Kann %1 nicht lesen: %2").arg(p, QString::fromLocal8Bit(strerror(errno)));
+            return false;
+        }
+        if (S_ISLNK(st.st_mode)) {
+            char buf[4096];
+            const ssize_t n = ::readlink(QFile::encodeName(p).constData(), buf, sizeof(buf));
+            if (n <= 0 || n >= ssize_t(sizeof(buf))) {
+                if (err)
+                    *err = QStringLiteral("Kann den Link %1 nicht lesen").arg(p);
+                return false;
+            }
+            items->append({ p, a, false, 0, QFile::decodeName(QByteArray(buf, int(n))) });
+        } else if (S_ISDIR(st.st_mode)) {
+            items->append({ p, a, true, 0, QString() });
+            if (!collectFolder(p, a, items, skipped, err))
+                return false;
+        } else if (S_ISREG(st.st_mode)) {
+            items->append({ p, a, false, qint64(st.st_size), QString() });
+        } else if (skipped->count++ == 0) {
+            skipped->first = p;
+        }
+    }
+    return true;
+}
+
+// Files and folders to add, with their paths in the archive. A chosen item
+// that is a link itself is packed as what it points to.
+bool collect(const QStringList& sources, const QString& target, QVector<DiskItem>* items, Skipped* skipped, QString* err)
+{
     const QString prefix = target.isEmpty() ? QString() : target + QLatin1Char('/');
     for (const QString& src : sources) {
-        QFileInfo fi(src);
+        const QFileInfo fi(src);
         if (!fi.exists()) {
             if (err)
                 *err = QStringLiteral("Nicht gefunden: %1").arg(src);
-            return QVector<DiskItem>();
+            return false;
         }
         const QString base = prefix + fi.fileName();
         if (fi.isDir()) {
-            items.append({ fi.absoluteFilePath(), base, true, 0 });
-            QDirIterator it(fi.absoluteFilePath(), QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot,
-                            QDirIterator::Subdirectories);
-            const QString root = fi.absoluteFilePath() + QLatin1Char('/');
-            while (it.hasNext()) {
-                const QString p = it.next();
-                const QFileInfo ci = it.fileInfo();
-                if (ci.isSymLink() && !ci.exists())
-                    continue; // broken link
-                if (!ci.isDir() && !ci.isFile())
-                    continue; // sockets, fifos
-                const QString arc = base + QLatin1Char('/') + p.mid(root.size());
-                items.append({ p, arc, ci.isDir(), ci.isDir() ? 0 : ci.size() });
-            }
+            items->append({ fi.absoluteFilePath(), base, true, 0, QString() });
+            if (!collectFolder(fi.absoluteFilePath(), base, items, skipped, err))
+                return false;
         } else if (fi.isFile()) {
-            items.append({ fi.absoluteFilePath(), base, false, fi.size() });
+            items->append({ fi.absoluteFilePath(), base, false, fi.size(), QString() });
+        } else if (skipped->count++ == 0) {
+            skipped->first = fi.absoluteFilePath();
         }
     }
-    return items;
+    if (items->isEmpty()) {
+        if (err)
+            *err = skipped->count ? skipped->text() : QStringLiteral("Nichts zum Packen ausgewählt");
+        return false;
+    }
+    return true;
 }
 
 int diskMode(const QString& path, bool dir)
@@ -320,9 +377,18 @@ bool writeDiskItem(archive* w, const DiskItem& item, qint64* done, const Progres
     archive_entry* e = archive_entry_new();
     const QFileInfo fi(item.disk);
     archive_entry_update_pathname_utf8(e, (item.arc + (item.dir ? QStringLiteral("/") : QString())).toUtf8().constData());
-    archive_entry_set_filetype(e, item.dir ? AE_IFDIR : AE_IFREG);
-    archive_entry_set_perm(e, mode_t(diskMode(item.disk, item.dir)));
-    archive_entry_set_mtime(e, fi.lastModified().toMSecsSinceEpoch() / 1000, 0);
+    if (!item.link.isEmpty()) {
+        struct stat st;
+        const bool have = ::lstat(QFile::encodeName(item.disk).constData(), &st) == 0;
+        archive_entry_set_filetype(e, AE_IFLNK);
+        archive_entry_update_symlink_utf8(e, item.link.toUtf8().constData());
+        archive_entry_set_perm(e, 0777);
+        archive_entry_set_mtime(e, have ? st.st_mtime : 0, 0);
+    } else {
+        archive_entry_set_filetype(e, item.dir ? AE_IFDIR : AE_IFREG);
+        archive_entry_set_perm(e, mode_t(diskMode(item.disk, item.dir)));
+        archive_entry_set_mtime(e, fi.lastModified().toMSecsSinceEpoch() / 1000, 0);
+    }
     archive_entry_set_size(e, item.dir ? 0 : item.size);
     if (archive_write_header(w, e) < ARCHIVE_WARN) {
         if (err)
@@ -331,7 +397,7 @@ bool writeDiskItem(archive* w, const DiskItem& item, qint64* done, const Progres
         return false;
     }
     archive_entry_free(e);
-    if (item.dir)
+    if (item.dir || !item.link.isEmpty())
         return true;
     QFile f(item.disk);
     if (!f.open(QIODevice::ReadOnly)) {
@@ -391,7 +457,37 @@ bool verify(const QString& file, const QByteArray& pass, int* count, QString* er
     return ok;
 }
 
-// The final step of rewrite/create: check the new file, then move it in place
+// rename that never replaces; errno EEXIST when the name is taken
+int renameNoReplace(const QByteArray& from, const QByteArray& to)
+{
+#ifdef SYS_renameat2
+    if (::syscall(SYS_renameat2, AT_FDCWD, from.constData(), AT_FDCWD, to.constData(), 1u /* RENAME_NOREPLACE */) == 0)
+        return 0;
+    if (errno != EINVAL && errno != ENOSYS)
+        return -1;
+#endif
+    struct stat st;
+    if (::lstat(to.constData(), &st) == 0) {
+        errno = EEXIST;
+        return -1;
+    }
+    if (errno != ENOENT)
+        return -1;
+    return ::rename(from.constData(), to.constData());
+}
+
+// Pushes a file or folder to the storage, so that a power loss right after
+// the rename cannot leave an empty file in place of the old one
+bool flush(const QString& path, bool dir)
+{
+    const int fd = ::open(QFile::encodeName(path).constData(), O_RDONLY | O_CLOEXEC | (dir ? O_DIRECTORY : 0));
+    if (fd < 0)
+        return false;
+    const bool ok = ::fsync(fd) == 0 || errno == EINVAL || errno == ENOSYS; // some FUSE file systems have no fsync
+    ::close(fd);
+    return ok;
+}
+
 // As root, files we create get an ordinary owner instead of root: a changed
 // archive keeps its owner, a new one gets the owner of its folder.
 void giveTo(const QString& path, const struct stat& owner)
@@ -408,8 +504,9 @@ bool statOf(const QString& path, struct stat* st)
     return ::stat(QFile::encodeName(path).constData(), st) == 0;
 }
 
+// The final step of rewrite/create: check the new file, then move it in place
 bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, int expected, int keepModeOf,
-            const struct stat* owner, QString* err)
+            const struct stat* owner, bool replace, QString* err)
 {
     int count = 0;
     QString verr;
@@ -427,12 +524,21 @@ bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, in
         ::chmod(QFile::encodeName(tmp.fileName()).constData(), mode_t(keepModeOf));
     if (owner)
         giveTo(tmp.fileName(), *owner);
-    if (::rename(QFile::encodeName(tmp.fileName()).constData(), QFile::encodeName(dest).constData()) != 0) {
+    if (!flush(tmp.fileName(), false)) {
         if (err)
+            *err = QStringLiteral("Die neue Datei konnte nicht sicher gespeichert werden: %1").arg(QString::fromLocal8Bit(strerror(errno)));
+        return false;
+    }
+    const QByteArray from = QFile::encodeName(tmp.fileName()), to = QFile::encodeName(dest);
+    if ((replace ? ::rename(from.constData(), to.constData()) : renameNoReplace(from, to)) != 0) {
+        if (err && errno == EEXIST)
+            *err = QStringLiteral("Die Datei %1 gibt es inzwischen schon.").arg(dest);
+        else if (err)
             *err = QStringLiteral("Kann die neue Datei nicht an ihren Platz bringen: %1").arg(QString::fromLocal8Bit(strerror(errno)));
         return false;
     }
     tmp.setAutoRemove(false); // it is the archive now
+    flush(QFileInfo(dest).absolutePath(), true);
     return true;
 }
 
@@ -480,11 +586,18 @@ bool needsPassword(const QString& err)
     return err.contains(QLatin1String("assphrase"), Qt::CaseInsensitive);
 }
 
-bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info* info, QString* err)
+bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info* info, QString* err,
+          const Progress& progress)
 {
+    const qint64 total = QFileInfo(file).size();
+    bool cancelled = false;
     QHash<QString, int> index;
     QVector<Entry> entries;
-    const bool ok = forEach(file, pass, info, err, [&](archive*, archive_entry* e, const QString& p, const QString& rawPath) {
+    const bool ok = forEach(file, pass, info, err, [&](archive* a, archive_entry* e, const QString& p, const QString& rawPath) {
+        if (progress && !progress(archive_filter_bytes(a, -1), total)) {
+            cancelled = true;
+            return false;
+        }
         if (p.isEmpty())
             return true;
         Entry en;
@@ -508,6 +621,11 @@ bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info
         }
         return true;
     });
+    if (cancelled) {
+        if (err)
+            *err = QStringLiteral("Abgebrochen");
+        return false;
+    }
     if (!ok)
         return false;
     // folders that only exist as part of deeper paths
@@ -585,7 +703,7 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
     archive_write_disk_set_standard_lookup(disk);
 
     const qint64 total = QFileInfo(file).size();
-    const QString base = QDir(destDir).absolutePath();
+    QString base = QDir(destDir).absolutePath();
     ExtractResult res;
     // as root: everything we create gets the owner of the nearest folder that
     // already exists (otherwise files in a user's folder would belong to root)
@@ -595,6 +713,17 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
     while (!QFileInfo::exists(existing) && existing != QLatin1String("/")) {
         created.insert(existing);
         existing = QFileInfo(existing).absolutePath();
+    }
+    // The user may have chosen a folder behind a link. libarchive refuses to
+    // extract through links, so resolve the part that exists.
+    const QString real = QFileInfo(existing).canonicalFilePath();
+    if (!real.isEmpty() && real != existing) {
+        QSet<QString> moved;
+        for (const QString& c : created)
+            moved.insert(real + c.mid(existing.size()));
+        created = moved;
+        base = real + base.mid(existing.size());
+        existing = real;
     }
     const bool chownCreated = ::geteuid() == 0 && statOf(existing, &owner) && owner.st_uid != 0;
     QString failure;
@@ -621,6 +750,14 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
         return true;
     };
 
+    // A file is written under a temporary name and renamed when it is complete:
+    // a damaged archive or a cancel neither leaves half a file under the real
+    // name nor costs the file that was there before.
+    QString part;
+    int partCounter = 0;
+    const QString partName = QStringLiteral(".archivar-%1-%2").arg(::getpid()).arg(QDateTime::currentMSecsSinceEpoch());
+    qint64 sinceCheck = 0;
+
     const bool ok = forEach(file, pass, nullptr, err, [&](archive* a, archive_entry* e, const QString& p, const QString& rawPath) {
         if (p.isEmpty() || !selected(p))
             return true;
@@ -631,11 +768,20 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
         }
         const QString target = base + QLatin1Char('/') + rel;
         const bool dir = isDirEntry(e, rawPath);
-        if (!overwrite && !dir && QFileInfo::exists(target)) {
+        struct stat there;
+        const bool taken = !dir && ::lstat(QFile::encodeName(target).constData(), &there) == 0;
+        if (taken && !overwrite) {
             ++res.skipped;
             return true;
         }
-        archive_entry_update_pathname_utf8(e, target.toUtf8().constData());
+        if (taken && S_ISDIR(there.st_mode)) {
+            failure = QStringLiteral("%1: Hier gibt es schon einen Ordner mit diesem Namen").arg(rel);
+            return false;
+        }
+        const bool viaPart = !dir && archive_entry_filetype(e) == AE_IFREG && !archive_entry_hardlink(e);
+        if (viaPart)
+            part = QFileInfo(target).path() + QLatin1Char('/') + partName + QLatin1Char('-') + QString::number(++partCounter);
+        archive_entry_update_pathname_utf8(e, (viaPart ? part : target).toUtf8().constData());
         if (const char* hl = archive_entry_hardlink_utf8(e)) {
             const QString t = normalise(QString::fromUtf8(hl));
             if (!selected(t) || !safe(relative(t))) {
@@ -648,7 +794,8 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
             failure = QStringLiteral("%1: %2").arg(rel, errorOf(disk));
             return false;
         }
-        if (!dir && archive_entry_size(e) > 0) {
+        // single compressed files (.gz, .xz) do not know their size
+        if (!dir && (!archive_entry_size_is_set(e) || archive_entry_size(e) > 0)) {
             for (;;) {
                 const void* block;
                 size_t size;
@@ -664,6 +811,18 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
                     failure = QStringLiteral("%1: %2").arg(rel, errorOf(disk));
                     return false;
                 }
+                // an archive can unpack to far more than its size: stop before
+                // the storage is full, which would hurt the whole phone
+                sinceCheck += qint64(size);
+                if (sinceCheck >= 16 * 1024 * 1024) {
+                    sinceCheck = 0;
+                    struct statvfs fs;
+                    if (::statvfs(QFile::encodeName(existing).constData(), &fs) == 0 && fs.f_blocks > 0
+                        && quint64(fs.f_bavail) * fs.f_frsize < 200ull * 1024 * 1024) {
+                        failure = QStringLiteral("Der Speicher ist fast voll (weniger als 200 MB frei). Das Entpacken wurde angehalten.");
+                        return false;
+                    }
+                }
                 if (progress && !progress(archive_filter_bytes(a, -1), total)) {
                     failure = QStringLiteral("Abgebrochen");
                     return false;
@@ -673,6 +832,14 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
         if (archive_write_finish_entry(disk) < ARCHIVE_WARN) {
             failure = QStringLiteral("%1: %2").arg(rel, errorOf(disk));
             return false;
+        }
+        if (viaPart) {
+            const QByteArray from = QFile::encodeName(part), to = QFile::encodeName(target);
+            if ((overwrite ? ::rename(from.constData(), to.constData()) : renameNoReplace(from, to)) != 0) {
+                failure = QStringLiteral("%1: %2").arg(rel, QString::fromLocal8Bit(strerror(errno)));
+                return false;
+            }
+            part.clear();
         }
         if (!dir)
             ++res.written;
@@ -687,6 +854,8 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
     });
     archive_write_close(disk); // sets folder times, so owners after this
     archive_write_free(disk);
+    if (!part.isEmpty())
+        ::unlink(QFile::encodeName(part).constData()); // the unfinished file
     if (chownCreated)
         for (const QString& p : created)
             giveTo(p, owner);
@@ -715,9 +884,12 @@ bool canWrite(const Info& info, QString* why)
     return reason.isEmpty();
 }
 
-bool rewrite(const QString& file, const QByteArray& pass, const Changes& changes,
+bool rewrite(const QString& path, const QByteArray& pass, const Changes& changes,
              const Progress& progress, QString* err)
 {
+    // opened through a link: change the archive itself, do not replace the link
+    const QString real = QFileInfo(path).canonicalFilePath();
+    const QString file = real.isEmpty() ? path : real;
     QVector<Entry> entries;
     Info info;
     if (!list(file, pass, &entries, &info, err))
@@ -728,8 +900,9 @@ bool rewrite(const QString& file, const QByteArray& pass, const Changes& changes
             *err = why;
         return false;
     }
-    const QVector<DiskItem> added = collect(changes.addSources, changes.addTarget, err);
-    if (!changes.addSources.isEmpty() && added.isEmpty())
+    QVector<DiskItem> added;
+    Skipped skipped;
+    if (!changes.addSources.isEmpty() && !collect(changes.addSources, changes.addTarget, &added, &skipped, err))
         return false;
     QSet<QString> addedFiles, addedDirs;
     qint64 addedBytes = 0;
@@ -852,18 +1025,20 @@ bool rewrite(const QString& file, const QByteArray& pass, const Changes& changes
     }
     struct stat st;
     const bool haveStat = statOf(file, &st);
-    return commit(tmp, file, pass, written, haveStat ? int(st.st_mode & 07777) : -1, haveStat ? &st : nullptr, err);
+    if (!commit(tmp, file, pass, written, haveStat ? int(st.st_mode & 07777) : -1, haveStat ? &st : nullptr, true, err))
+        return false;
+    if (err)
+        *err = skipped.text(); // a note, not an error
+    return true;
 }
 
 bool create(const QString& dest, const QString& format, const QStringList& sources,
             const QByteArray& zipPassword, const Progress& progress, QString* err)
 {
-    const QVector<DiskItem> items = collect(sources, QString(), err);
-    if (items.isEmpty()) {
-        if (err && err->isEmpty())
-            *err = QStringLiteral("Nichts zum Packen ausgewählt");
+    QVector<DiskItem> items;
+    Skipped skipped;
+    if (!collect(sources, QString(), &items, &skipped, err))
         return false;
-    }
     qint64 total = 0;
     for (const DiskItem& d : items)
         total += d.size;
@@ -909,7 +1084,11 @@ bool create(const QString& dest, const QString& format, const QStringList& sourc
     }
     struct stat folder;
     const bool haveFolder = statOf(QFileInfo(dest).absolutePath(), &folder);
-    return commit(tmp, dest, zipPassword, items.size(), 0644, haveFolder ? &folder : nullptr, err);
+    if (!commit(tmp, dest, zipPassword, items.size(), 0644, haveFolder ? &folder : nullptr, false, err))
+        return false;
+    if (err)
+        *err = skipped.text(); // a note, not an error
+    return true;
 }
 
 } // namespace ArchiveIO

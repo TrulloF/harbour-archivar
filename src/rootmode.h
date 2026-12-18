@@ -27,6 +27,7 @@ class RootHelper : public QObject
     Q_OBJECT
 public:
     explicit RootHelper(int fd, QObject* parent = nullptr);
+    void cancelAll(); // the app is gone: running jobs stop at their next step
 
 signals:
     void post(const QVariantMap& m); // from worker threads
@@ -41,6 +42,7 @@ private:
     QLocalSocket m_sock;
     QByteArray m_buf;
     QMutex m_mutex;
+    bool m_closing = false;
     QHash<int, std::shared_ptr<std::atomic<bool>>> m_cancel;
 };
 
@@ -94,7 +96,7 @@ public:
     bool alive() const;
 
     bool list(const QString& file, const QByteArray& pass, QVector<ArchiveIO::Entry>* out,
-              ArchiveIO::Info* info, QString* err) override;
+              ArchiveIO::Info* info, QString* err, const ArchiveIO::Progress& progress = nullptr) override;
     bool readEntry(const QString& file, const QByteArray& pass, const QString& path, qint64 maxBytes,
                    QByteArray* data, bool* truncated, QString* err) override;
     bool extract(const QString& file, const QByteArray& pass, const QStringList& paths, const QString& strip,

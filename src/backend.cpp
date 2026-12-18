@@ -31,9 +31,9 @@ void setBackend(std::shared_ptr<Backend> b)
 }
 
 bool LocalBackend::list(const QString& file, const QByteArray& pass, QVector<ArchiveIO::Entry>* out,
-                        ArchiveIO::Info* info, QString* err)
+                        ArchiveIO::Info* info, QString* err, const ArchiveIO::Progress& progress)
 {
-    return ArchiveIO::list(file, pass, out, info, err);
+    return ArchiveIO::list(file, pass, out, info, err, progress);
 }
 
 bool LocalBackend::readEntry(const QString& file, const QByteArray& pass, const QString& path, qint64 maxBytes,

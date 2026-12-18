@@ -76,7 +76,9 @@ public:
     // for the image provider (any thread)
     void snapshot(QString* file, QByteArray* pass) const;
 
-    Q_INVOKABLE void open(const QString& path);
+    // false (and nothing changes) while a job runs that must finish first;
+    // a listing still running for another archive is given up
+    Q_INVOKABLE bool open(const QString& path);
     Q_INVOKABLE void close();
     Q_INVOKABLE QVariantList folder(const QString& folder) const;
     Q_INVOKABLE QVariantMap entry(const QString& path) const;
@@ -136,7 +138,7 @@ signals:
     void rootFailed(const QString& message);
     void passwordRequested(bool wrong);
     void textReady(const QString& path, const QString& text, bool truncated, bool binary, const QString& error);
-    // kind: list, extract, open, remove, rename, folder, add, create, filecopy, filemove, filedelete
+    // kind: note (message only), list, extract, open, remove, rename, folder, add, create, filecopy, filemove, filedelete
     void jobFinished(const QString& kind, bool ok, const QString& message);
 
 private:
@@ -162,6 +164,7 @@ private:
     void addRecent(const QString& path);
     void fileGone(const QString& path, const QString& movedTo);
     ArchiveIO::Progress progressFn();
+    bool onlyReading() const; // the running job may be dropped
     QString cacheDir() const;
 
     QString m_path;
@@ -180,7 +183,10 @@ private:
     QString m_readOnlyReason;
     bool m_rootStarting = false;
 
+    QStringList m_secretDirs; // decrypted files given to other apps, removed at exit
+
     bool m_busy = false;
+    bool m_discard = false; // drop the running job's result
     QString m_job;
     QString m_busyText;
     double m_progress = 0;

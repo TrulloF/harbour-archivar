@@ -45,7 +45,8 @@ QString normalise(const QString& p);
 bool isUnder(const QString& path, const QString& folder); // path == folder or below it
 
 // Reads the table of contents. pass may be empty.
-bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info* info, QString* err);
+bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info* info, QString* err,
+          const Progress& progress = nullptr);
 
 // Data of one file entry, at most maxBytes (truncated set when longer)
 bool readEntry(const QString& file, const QByteArray& pass, const QString& path,
@@ -79,7 +80,10 @@ bool canWrite(const Info& info, QString* why);
 bool rewrite(const QString& file, const QByteArray& pass, const Changes& changes,
              const Progress& progress, QString* err);
 
-// New archive. format: zip, 7z, tar, tar.gz, tar.xz, tar.bz2, tar.zst.
+// rewrite and create: an unreadable file or folder is an error. On success err
+// holds a note when something could not be packed (sockets, pipes), else "".
+
+// New archive, never replaces a file. format: zip, 7z, tar, tar.gz, tar.xz, tar.bz2, tar.zst.
 // Password only for zip (AES-256).
 bool create(const QString& dest, const QString& format, const QStringList& sources,
             const QByteArray& zipPassword, const Progress& progress, QString* err);

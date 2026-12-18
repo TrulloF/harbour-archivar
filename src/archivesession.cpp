@@ -119,6 +119,8 @@ ArchiveSession::~ArchiveSession()
         m_cancel = true;
         m_watcher->waitForFinished();
     }
+    for (const QString& d : m_secretDirs)
+        QDir(d).removeRecursively();
 }
 
 QString ArchiveSession::cacheDir() const
@@ -252,6 +254,14 @@ void ArchiveSession::run(const QString& job, const QString& text, Work work, Don
         m_watcher = nullptr;
         const Done d = m_onDone;
         m_onDone = nullptr;
+        if (m_discard) { // another archive was opened (or this one closed) meanwhile
+            m_discard = false;
+            m_retry = nullptr;
+            setBusy(false);
+            if (!m_path.isEmpty())
+                relist(QStringLiteral("list"), QString());
+            return;
+        }
         setBusy(false);
         if (!r.ok && ArchiveIO::needsPassword(r.error) && m_retry) {
             emit passwordRequested(!m_pass.isEmpty());
@@ -328,10 +338,15 @@ QString ArchiveSession::baseNameOf(const QString& path) const
 
 // ------------------------------------------------------------------ open
 
-void ArchiveSession::open(const QString& path)
+bool ArchiveSession::onlyReading() const
 {
-    if (m_busy)
-        return;
+    return m_job == QLatin1String("list") || m_job == QLatin1String("text") || m_job == QLatin1String("unlock");
+}
+
+bool ArchiveSession::open(const QString& path)
+{
+    if (m_busy && !onlyReading())
+        return false;
     QString p = path;
     if (p.startsWith(QLatin1String("file://")))
         p = QUrl(p).toLocalFile();
@@ -346,14 +361,23 @@ void ArchiveSession::open(const QString& path)
     m_index.clear();
     m_children.clear();
     m_info = ArchiveIO::Info();
+    setError(QString());
     emit openedChanged();
-    relist(QStringLiteral("list"), QString());
+    if (m_busy) { // the list starts when the old job has stopped
+        m_discard = true;
+        m_cancel = true;
+    } else {
+        relist(QStringLiteral("list"), QString());
+    }
+    return true;
 }
 
 void ArchiveSession::close()
 {
-    if (m_busy)
+    if (m_busy) {
+        m_discard = onlyReading();
         cancel();
+    }
     {
         QMutexLocker lock(&m_mutex);
         m_path.clear();
@@ -371,10 +395,11 @@ void ArchiveSession::relist(const QString& kind, const QString& message)
 {
     const QString file = m_path;
     const QByteArray pass = m_pass;
+    const auto progress = progressFn();
     run(QStringLiteral("list"), QStringLiteral("Lese Archiv …"),
-        [file, pass]() {
+        [file, pass, progress]() {
             Result r;
-            r.ok = backend()->list(file, pass, &r.entries, &r.info, &r.error);
+            r.ok = backend()->list(file, pass, &r.entries, &r.info, &r.error, progress);
             return r;
         },
         [this, kind, message](const Result& r) {
@@ -670,12 +695,16 @@ void ArchiveSession::openExternally(const QString& path)
     const QString file = m_path;
     const QByteArray pass = m_pass;
     const QString dest = QStringLiteral("%1/open/%2/%3").arg(cacheDir()).arg(::getpid()).arg(++m_openCounter);
+    const QString root = cacheDir() + QStringLiteral("/open");
     const QString strip = parentOf(path);
     const auto progress = progressFn();
+    if (m_info.encrypted)
+        m_secretDirs << dest;
     run(QStringLiteral("open"), QStringLiteral("Bereite %1 vor …").arg(lastPart(path)),
         [=]() {
             Result r;
             QDir().mkpath(dest);
+            QFile::setPermissions(root, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
             r.ok = backend()->extract(file, pass, { path }, strip, dest, true, progress, &r.extracted, &r.error);
             return r;
         },
@@ -710,6 +739,8 @@ void ArchiveSession::rewrite(const QString& kind, const QString& text, const Arc
                 return;
             }
             relist(kind, okMessage);
+            if (!r.error.isEmpty())
+                emit jobFinished(QStringLiteral("note"), true, r.error);
         },
         [=]() { rewrite(kind, text, c, okMessage); });
 }
@@ -762,6 +793,8 @@ void ArchiveSession::create(const QString& dest, const QString& format, const QS
         },
         [this, dest](const Result& r) {
             emit jobFinished(QStringLiteral("create"), r.ok, r.ok ? dest : friendly(r.error));
+            if (r.ok && !r.error.isEmpty())
+                emit jobFinished(QStringLiteral("note"), true, r.error);
         },
         nullptr);
 }

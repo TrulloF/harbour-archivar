@@ -107,7 +107,10 @@ ApplicationWindow {
     }
 
     function openArchive(path) {
-        Archive.open(path)
+        if (!Archive.open(path)) {
+            Notices.show("Bitte warten: " + Archive.busyText, Notice.Short, Notice.Bottom)
+            return
+        }
         pushWhenIdle(Qt.resolvedUrl("pages/ArchivePage.qml"), { folder: "" })
     }
 
@@ -215,6 +218,10 @@ ApplicationWindow {
                 return
             if (!ok) {
                 pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Fehler", text: message })
+                return
+            }
+            if (kind === "note") {
+                pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Hinweis", text: message })
                 return
             }
             if (kind === "create") {

@@ -135,6 +135,69 @@ static void runSuite(Backend* B, const QString& w, const QByteArray& big)
     check(ok && es.size() == 1 && es[0].path == "note.txt" && info.raw, "single .gz file", err);
     ok = B->readEntry(w + "/note.txt.gz", QByteArray(), "note.txt", 100, &d, &tr, &err);
     check(ok && d == "nur eine Datei\n", "read .gz content", err);
+    ExtractResult r;
+    ok = B->extract(w + "/note.txt.gz", QByteArray(), {}, QString(), w + "/gzout", false, nullptr, &r, &err);
+    check(ok && r.written == 1 && read(w + "/gzout/note.txt") == "nur eine Datei\n", "extract .gz writes the content", err);
+
+    printf("== audit fixes\n");
+    const auto parts = [&](const QString& dir) { return QDir(dir).entryList(QStringList() << ".archivar-*", QDir::AllEntries | QDir::Hidden); };
+    // a damaged archive: tar.gz cut in the middle of big.bin
+    {
+        const QString cut = w + "/cut.tar";
+        QByteArray whole = read(w + "/test.tar");
+        write(cut, whole.left(whole.size() / 2));
+        const QString out = w + "/cutout";
+        write(out + "/big.bin", "gut\n");
+        ok = B->extract(cut, QByteArray(), {}, QString(), out, true, nullptr, &r, &err);
+        check(!ok && read(out + "/big.bin") == "gut\n", "damaged archive keeps the existing file", err);
+        check(parts(out).isEmpty(), "no unfinished file left", parts(out).join(","));
+        QFile::remove(out + "/big.bin");
+        ok = B->extract(cut, QByteArray(), {}, QString(), out, false, nullptr, &r, &err);
+        check(!ok && !QFileInfo::exists(out + "/big.bin") && parts(out).isEmpty(), "damaged archive leaves no half file", err);
+    }
+    // replacing a good file works
+    write(w + "/rep/big.bin", "alt\n");
+    ok = B->extract(w + "/test.tar", QByteArray(), { "big.bin" }, QString(), w + "/rep", true, nullptr, &r, &err);
+    check(ok && read(w + "/rep/big.bin") == big && parts(w + "/rep").isEmpty(), "replace existing file", err);
+    // destination behind a link
+    QDir().mkpath(w + "/echt");
+    check(symlink(qPrintable(w + "/echt"), qPrintable(w + "/link")) == 0, "link made");
+    ok = B->extract(w + "/test.tar", QByteArray(), {}, QString(), w + "/link/neu", false, nullptr, &r, &err);
+    check(ok && read(w + "/echt/neu/big.bin") == big, "extract through a linked folder", err);
+    // packing: links stay links, sockets are reported, unreadable folders stop it
+    QDir().mkpath(w + "/pack/zu");
+    write(w + "/pack/a.txt", "a\n");
+    check(symlink("a.txt", qPrintable(w + "/pack/l")) == 0 && symlink("/nirgendwo", qPrintable(w + "/pack/kaputt")) == 0, "links made");
+    for (const QString& fmt : QStringList{ "zip", "7z", "tar.gz" }) {
+        const QString a = w + "/pack." + fmt;
+        ok = B->create(a, fmt, { w + "/pack" }, QByteArray(), nullptr, &err);
+        check(ok && err.isEmpty(), "pack links " + fmt, err);
+        ok = B->extract(a, QByteArray(), {}, QString(), w + "/unpack-" + fmt, false, nullptr, &r, &err);
+        check(ok && QFile::symLinkTarget(w + "/unpack-" + fmt + "/pack/l").endsWith("/a.txt")
+              && QFileInfo(w + "/unpack-" + fmt + "/pack/kaputt").isSymLink(), "links restored " + fmt, err);
+    }
+    check(mkfifo(qPrintable(w + "/pack/rohr"), 0600) == 0, "fifo made");
+    ok = B->create(w + "/pack2.zip", "zip", { w + "/pack" }, QByteArray(), nullptr, &err);
+    check(ok && err.contains("rohr"), "fifo left out and reported", err);
+    chmod(qPrintable(w + "/pack/zu"), 0);
+    ok = B->create(w + "/pack3.zip", "zip", { w + "/pack" }, QByteArray(), nullptr, &err);
+    check(!ok && !QFileInfo::exists(w + "/pack3.zip"), "unreadable folder stops packing", err);
+    chmod(qPrintable(w + "/pack/zu"), 0755);
+    // create never replaces a file
+    write(w + "/da.zip", "da\n");
+    ok = B->create(w + "/da.zip", "zip", { w + "/pack" }, QByteArray(), nullptr, &err);
+    check(!ok && read(w + "/da.zip") == "da\n", "create keeps an existing file", err);
+    // archive opened through a link: the link stays, the archive changes
+    check(QFile::copy(w + "/test.zip", w + "/echt.zip") && symlink("echt.zip", qPrintable(w + "/zu-echt.zip")) == 0, "archive link made");
+    Changes lc;
+    lc.newFolders << "durch den Link";
+    ok = B->rewrite(w + "/zu-echt.zip", QByteArray(), lc, nullptr, &err);
+    check(ok && QFileInfo(w + "/zu-echt.zip").isSymLink(), "rewrite through a link keeps the link", err);
+    ok = B->list(w + "/echt.zip", QByteArray(), &es, &info, &err);
+    check(ok && paths(es).contains("durch den Link/"), "and changes the archive", err);
+    // listing can be cancelled
+    ok = B->list(w + "/test.tar.gz", QByteArray(), &es, &info, &err, [](qint64, qint64) { return false; });
+    check(ok ? dynamic_cast<LocalBackend*>(B) == nullptr : err == "Abgebrochen", "cancel listing", err);
 }
 
 static QStringList tree(const QString& root)
