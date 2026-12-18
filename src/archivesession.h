@@ -35,6 +35,7 @@ class ArchiveSession : public QObject
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString busyText READ busyText NOTIFY busyChanged)
     Q_PROPERTY(bool cancellable READ cancellable NOTIFY busyChanged)
+    Q_PROPERTY(bool fileJob READ fileJob NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
     Q_PROPERTY(QString error READ error NOTIFY errorChanged)
     Q_PROPERTY(bool hasPassword READ hasPassword NOTIFY passwordChanged)
@@ -64,6 +65,8 @@ public:
     QString busyText() const { return m_busyText; }
     bool cancellable() const { return m_busy && m_job != QLatin1String("list") && m_job != QLatin1String("text")
                                             && m_job != QLatin1String("unlock"); }
+    // copying, moving or deleting in the file browser, not in an archive
+    bool fileJob() const { return m_busy && m_job.startsWith(QLatin1String("file")); }
     double progress() const { return m_progress; }
     QString error() const { return m_error; }
     bool hasPassword() const { return !m_pass.isEmpty(); }
@@ -110,6 +113,10 @@ public:
     Q_INVOKABLE void addFiles(const QStringList& sources, const QString& target);
     Q_INVOKABLE void create(const QString& dest, const QString& format, const QStringList& sources, const QString& password);
 
+    // files and folders on disk (file browser)
+    Q_INVOKABLE void transferFile(const QString& path, const QString& destDir, bool move);
+    Q_INVOKABLE void deleteFile(const QString& path);
+
     // recently opened archives
     Q_INVOKABLE QVariantList recent() const;
     Q_INVOKABLE void forgetRecent(const QString& path);
@@ -129,7 +136,7 @@ signals:
     void rootFailed(const QString& message);
     void passwordRequested(bool wrong);
     void textReady(const QString& path, const QString& text, bool truncated, bool binary, const QString& error);
-    // kind: list, extract, open, remove, rename, folder, add, create
+    // kind: list, extract, open, remove, rename, folder, add, create, filecopy, filemove, filedelete
     void jobFinished(const QString& kind, bool ok, const QString& message);
 
 private:
@@ -153,6 +160,7 @@ private:
     void relist(const QString& kind, const QString& message);
     void rewrite(const QString& kind, const QString& text, const ArchiveIO::Changes& c, const QString& okMessage);
     void addRecent(const QString& path);
+    void fileGone(const QString& path, const QString& movedTo);
     ArchiveIO::Progress progressFn();
     QString cacheDir() const;
 

@@ -38,7 +38,7 @@ Page {
             maximumValue: 1
             value: Archive.progress
             valueText: Math.round(Archive.progress * 100) + " %"
-            label: Archive.name
+            label: Archive.fileJob ? "" : Archive.name
         }
         Button {
             anchors.horizontalCenter: parent.horizontalCenter
@@ -50,7 +50,7 @@ Page {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
             text: "Beim Ändern bleibt das Original unverändert, bis die neue Fassung vollständig geprüft ist."
-            visible: Archive.busyText.indexOf("Entpacke") !== 0 && Archive.busyText.indexOf("Bereite") !== 0
+            visible: !Archive.fileJob && Archive.busyText.indexOf("Entpacke") !== 0 && Archive.busyText.indexOf("Bereite") !== 0
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
             color: Theme.secondaryColor

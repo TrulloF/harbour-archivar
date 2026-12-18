@@ -33,6 +33,10 @@ public:
     virtual QVector<bool> exists(const QStringList& paths) = 0;
     virtual bool writable(const QString& path) = 0;
     virtual QString mkdir(const QString& path) = 0; // "" on success
+    // see fileops.h
+    virtual bool transfer(const QString& src, const QString& destDir, bool move,
+                          const ArchiveIO::Progress& progress, QString* target, QString* err) = 0;
+    virtual bool removePath(const QString& path, const ArchiveIO::Progress& progress, QString* err) = 0;
 };
 
 // the backend in use; the local one unless root mode is on. Holders keep it
@@ -60,6 +64,9 @@ public:
     QVector<bool> exists(const QStringList& paths) override;
     bool writable(const QString& path) override;
     QString mkdir(const QString& path) override;
+    bool transfer(const QString& src, const QString& destDir, bool move,
+                  const ArchiveIO::Progress& progress, QString* target, QString* err) override;
+    bool removePath(const QString& path, const ArchiveIO::Progress& progress, QString* err) override;
 };
 
 // conversions for the wire between app and helper

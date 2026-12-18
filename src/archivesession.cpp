@@ -766,6 +766,53 @@ void ArchiveSession::create(const QString& dest, const QString& format, const QS
         nullptr);
 }
 
+// ------------------------------------------------------------------ files on disk
+
+void ArchiveSession::transferFile(const QString& path, const QString& destDir, bool move)
+{
+    const QString name = lastPart(path);
+    const QString kind = move ? QStringLiteral("filemove") : QStringLiteral("filecopy");
+    const auto progress = progressFn();
+    run(kind, (move ? QStringLiteral("Verschiebe „%1“ …") : QStringLiteral("Kopiere „%1“ …")).arg(name),
+        [=]() {
+            Result r;
+            r.ok = backend()->transfer(path, destDir, move, progress, &r.extra, &r.error);
+            return r;
+        },
+        [=](const Result& r) {
+            if (!r.ok) {
+                emit jobFinished(kind, false, r.error);
+                return;
+            }
+            if (move)
+                fileGone(path, r.extra);
+            const QString got = lastPart(r.extra);
+            QString msg = (move ? QStringLiteral("„%1“ verschoben") : QStringLiteral("„%1“ kopiert")).arg(name);
+            if (got != name)
+                msg += QStringLiteral(", neuer Name: „%1“").arg(got);
+            emit jobFinished(kind, true, msg);
+        },
+        nullptr);
+}
+
+void ArchiveSession::deleteFile(const QString& path)
+{
+    const auto progress = progressFn();
+    run(QStringLiteral("filedelete"), QStringLiteral("Lösche „%1“ …").arg(lastPart(path)),
+        [=]() {
+            Result r;
+            r.ok = backend()->removePath(path, progress, &r.error);
+            return r;
+        },
+        [this, path](const Result& r) {
+            if (r.ok)
+                fileGone(path, QString());
+            emit jobFinished(QStringLiteral("filedelete"), r.ok,
+                             r.ok ? QStringLiteral("„%1“ gelöscht").arg(lastPart(path)) : r.error);
+        },
+        nullptr);
+}
+
 // ------------------------------------------------------------------ recent
 
 static QSettings* settings()
@@ -781,6 +828,25 @@ void ArchiveSession::addRecent(const QString& path)
     list.prepend(path);
     while (list.size() > 20)
         list.removeLast();
+    settings()->setValue(QStringLiteral("recent"), list);
+    emit recentChanged();
+}
+
+// A file or folder was moved or deleted: the recent list follows
+void ArchiveSession::fileGone(const QString& path, const QString& movedTo)
+{
+    if (m_path == path || m_path.startsWith(path + QLatin1Char('/')))
+        close(); // only left over from an archive page that is no longer shown
+    const QStringList old = settings()->value(QStringLiteral("recent")).toStringList();
+    QStringList list;
+    for (const QString& p : old) {
+        if (p != path && !p.startsWith(path + QLatin1Char('/')))
+            list << p;
+        else if (!movedTo.isEmpty())
+            list << movedTo + p.mid(path.size());
+    }
+    if (list == old)
+        return;
     settings()->setValue(QStringLiteral("recent"), list);
     emit recentChanged();
 }

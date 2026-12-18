@@ -1,4 +1,5 @@
 #include "backend.h"
+#include "fileops.h"
 
 #include <QCollator>
 #include <QDataStream>
@@ -121,6 +122,17 @@ QString LocalBackend::mkdir(const QString& path)
         }
     }
     return QString();
+}
+
+bool LocalBackend::transfer(const QString& src, const QString& destDir, bool move,
+                            const ArchiveIO::Progress& progress, QString* target, QString* err)
+{
+    return FileOps::transfer(src, destDir, move, progress, target, err);
+}
+
+bool LocalBackend::removePath(const QString& path, const ArchiveIO::Progress& progress, QString* err)
+{
+    return FileOps::remove(path, progress, err);
 }
 
 // ------------------------------------------------------------------ wire

@@ -12,6 +12,7 @@ ApplicationWindow {
     _defaultPageOrientations: Orientation.All
 
     property var pending: []
+    property var deletions: []
 
     function iconFor(kind) {
         // "-dark" is the white icon for dark ambiences, "-light" the black one
@@ -48,6 +49,25 @@ ApplicationWindow {
         idleTimer.start()
     }
 
+    // after the remorse time; waits while another job runs (an archive opened meanwhile)
+    function deleteFile(path) {
+        var list = deletions
+        list.push(path)
+        deletions = list
+        if (Archive.busy)
+            return // onBusyChanged goes on
+        runDeletion()
+    }
+
+    function runDeletion() {
+        var list = deletions
+        if (Archive.busy || list.length === 0)
+            return
+        var path = list.shift()
+        deletions = list
+        Archive.deleteFile(path)
+    }
+
     function openArchive(path) {
         Archive.open(path)
         pushWhenIdle(Qt.resolvedUrl("pages/ArchivePage.qml"), { folder: "" })
@@ -71,6 +91,13 @@ ApplicationWindow {
         }
     }
 
+    // not directly in onBusyChanged: the finished job may start a follow-up first
+    Timer {
+        id: deletionTimer
+        interval: 50
+        onTriggered: runDeletion()
+    }
+
     // a progress page for longer work; quick jobs finish before it appears
     Timer {
         id: progressTimer
@@ -83,6 +110,8 @@ ApplicationWindow {
         onBusyChanged: {
             if (Archive.busy && Archive.cancellable)
                 progressTimer.restart()
+            if (!Archive.busy && deletions.length > 0)
+                deletionTimer.restart()
         }
         onRootFailed: pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Root-Modus", text: message })
         onRootModeChanged: {

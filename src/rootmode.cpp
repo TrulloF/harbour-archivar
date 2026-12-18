@@ -145,6 +145,13 @@ void RootHelper::handle(const QVariantMap& req, std::shared_ptr<std::atomic<bool
     } else if (op == QLatin1String("mkdir")) {
         err = local.mkdir(str(req, "path"));
         ok = err.isEmpty();
+    } else if (op == QLatin1String("transfer")) {
+        QString target;
+        ok = local.transfer(str(req, "path"), str(req, "dest"), req.value(QStringLiteral("move")).toBool(),
+                            progress, &target, &err);
+        res.insert(QStringLiteral("target"), target);
+    } else if (op == QLatin1String("removePath")) {
+        ok = local.removePath(str(req, "path"), progress, &err);
     } else {
         err = QStringLiteral("Unbekannte Anfrage %1").arg(op);
     }
@@ -549,4 +556,24 @@ QString RemoteBackend::mkdir(const QString& path)
     q.insert(QStringLiteral("path"), path);
     const QVariantMap r = call(q);
     return r.value(QStringLiteral("ok")).toBool() ? QString() : r.value(QStringLiteral("err")).toString();
+}
+
+bool RemoteBackend::transfer(const QString& src, const QString& destDir, bool move,
+                             const ArchiveIO::Progress& progress, QString* target, QString* err)
+{
+    QVariantMap q = request("transfer");
+    q.insert(QStringLiteral("path"), src);
+    q.insert(QStringLiteral("dest"), destDir);
+    q.insert(QStringLiteral("move"), move);
+    const QVariantMap r = call(q, progress);
+    if (target)
+        *target = r.value(QStringLiteral("target")).toString();
+    return result(r, err);
+}
+
+bool RemoteBackend::removePath(const QString& path, const ArchiveIO::Progress& progress, QString* err)
+{
+    QVariantMap q = request("removePath");
+    q.insert(QStringLiteral("path"), path);
+    return result(call(q, progress), err);
 }

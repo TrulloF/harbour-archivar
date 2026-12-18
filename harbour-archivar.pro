@@ -15,6 +15,7 @@ SOURCES += src/harbour-archivar.cpp \
     src/archiveimageprovider.cpp \
     src/dirmodel.cpp \
     src/backend.cpp \
+    src/fileops.cpp \
     src/rootmode.cpp
 
 HEADERS += src/archiveio.h \
@@ -22,6 +23,7 @@ HEADERS += src/archiveio.h \
     src/archiveimageprovider.h \
     src/dirmodel.h \
     src/backend.h \
+    src/fileops.h \
     src/rootmode.h \
     src/locale.h
 

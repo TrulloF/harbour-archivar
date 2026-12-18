@@ -108,6 +108,9 @@ public:
     QVector<bool> exists(const QStringList& paths) override;
     bool writable(const QString& path) override;
     QString mkdir(const QString& path) override;
+    bool transfer(const QString& src, const QString& destDir, bool move,
+                  const ArchiveIO::Progress& progress, QString* target, QString* err) override;
+    bool removePath(const QString& path, const ArchiveIO::Progress& progress, QString* err) override;
 
 signals:
     void died();

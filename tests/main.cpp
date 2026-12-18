@@ -2,6 +2,9 @@
 #include "../src/archiveio.h"
 #include "../src/locale.h"
 #include "../src/backend.h"
+#include "../src/fileops.h"
+#include <QDateTime>
+#include <sys/stat.h>
 #include "../src/rootmode.h"
 #include <QThread>
 #include <pty.h>
@@ -134,6 +137,116 @@ static void runSuite(Backend* B, const QString& w, const QByteArray& big)
     check(ok && d == "nur eine Datei\n", "read .gz content", err);
 }
 
+static QStringList tree(const QString& root)
+{
+    QStringList l;
+    QDirIterator it(root, QDir::AllEntries | QDir::Hidden | QDir::System | QDir::NoDotAndDotDot, QDirIterator::Subdirectories);
+    while (it.hasNext()) {
+        const QFileInfo fi(it.next());
+        l << fi.filePath().mid(root.size()) + (fi.isSymLink() ? "@" : fi.isDir() ? "/" : "");
+    }
+    l.sort();
+    return l;
+}
+
+static void link(const QString& target, const QString& at)
+{
+    check(symlink(QFile::encodeName(target).constData(), QFile::encodeName(at).constData()) == 0, "link created");
+}
+
+// copy, move, delete; other is a folder on a different file system
+static void runFileOps(Backend* B, const QString& w, const QString& other, const QByteArray& big)
+{
+    printf("== file operations\n");
+    const QString s = w + "/fo", d = w + "/fo-ziel";
+    QDir().mkpath(d);
+    QDir(other).removeRecursively();
+    QDir().mkpath(other);
+    auto fill = [&]() {
+        QDir(s).removeRecursively();
+        write(s + "/Ordner ä/big.bin", big);
+        write(s + "/Ordner ä/Unter/.versteckt", "x\n");
+        QDir().mkpath(s + "/Ordner ä/leer");
+        link("/nirgendwo", s + "/Ordner ä/link");
+        write(s + "/a.tar.gz", "archiv\n");
+        chmod(QFile::encodeName(s + "/a.tar.gz").constData(), 0640);
+        write(s + "/bleibt.txt", "bleibt\n");
+        link(s + "/bleibt.txt", s + "/Ordner ä/ziel-link");
+    };
+    fill();
+    const QStringList want = tree(s + "/Ordner ä");
+    check(want == QStringList({ "/Unter/", "/Unter/.versteckt", "/big.bin", "/leer/", "/link@", "/ziel-link@" }), "sample tree", want.join(" | "));
+    const QDateTime when = QFileInfo(s + "/a.tar.gz").lastModified();
+    QString t, err;
+    bool ok = B->transfer(s + "/a.tar.gz", d, false, nullptr, &t, &err);
+    check(ok && t == d + "/a.tar.gz" && read(t) == "archiv\n" && QFile::exists(s + "/a.tar.gz"), "copy file", err);
+    check(QFileInfo(t).permissions() == QFileInfo(s + "/a.tar.gz").permissions()
+          && QFileInfo(t).lastModified() == when, "copy keeps permissions and date");
+    write(d + "/a.tar.gz", "anderes\n");
+    ok = B->transfer(s + "/a.tar.gz", d, false, nullptr, &t, &err);
+    check(ok && t == d + "/a (2).tar.gz" && read(d + "/a.tar.gz") == "anderes\n" && read(t) == "archiv\n", "taken name gets a number, nothing overwritten", t + " " + err);
+    ok = B->transfer(s + "/a.tar.gz", s, false, nullptr, &t, &err);
+    check(ok && t == s + "/a (2).tar.gz", "copy in the same folder", t + " " + err);
+    QFile::remove(s + "/a (2).tar.gz");
+    ok = B->transfer(s + "/Ordner ä", d, false, nullptr, &t, &err);
+    check(ok && tree(t) == want && read(t + "/big.bin") == big && tree(s + "/Ordner ä") == want, "copy folder", err);
+    ok = B->transfer(s + "/Ordner ä", s + "/Ordner ä/Unter", false, nullptr, &t, &err);
+    check(!ok && tree(s + "/Ordner ä") == want, "copy into itself refused", err);
+    ok = B->transfer(s + "/Ordner ä", s + "/Ordner ä/Unter", true, nullptr, &t, &err);
+    check(!ok && tree(s + "/Ordner ä") == want, "move into itself refused", err);
+    ok = B->transfer(s + "/a.tar.gz", s, true, nullptr, &t, &err);
+    check(!ok && QFile::exists(s + "/a.tar.gz"), "move to the same folder refused", err);
+    ok = B->transfer(s + "/a.tar.gz", d, true, nullptr, &t, &err);
+    check(ok && t == d + "/a (3).tar.gz" && read(t) == "archiv\n" && !QFile::exists(s + "/a.tar.gz"), "move on the same storage", t + " " + err);
+    // a read-only folder can be copied and cleaned up
+    const QByteArray ro = QFile::encodeName(s + "/Ordner ä/Unter");
+    chmod(ro.constData(), 0555);
+    ok = B->transfer(s + "/Ordner ä/Unter", d, false, nullptr, &t, &err);
+    check(ok && read(d + "/Unter/.versteckt") == "x\n" && !(QFileInfo(d + "/Unter").permissions() & QFile::WriteOwner), "copy read-only folder", err);
+    chmod(ro.constData(), 0755);
+    chmod(QFile::encodeName(d + "/Unter").constData(), 0755);
+
+    // to another storage
+    fill();
+    struct stat sa, sb;
+    check(::stat(QFile::encodeName(s).constData(), &sa) == 0 && ::stat(QFile::encodeName(other).constData(), &sb) == 0
+          && sa.st_dev != sb.st_dev, "test folder is on another storage");
+    const QStringList all = tree(s);
+    if (!B->isRoot()) { // through the helper the small file would be done before the cancel arrives
+        ok = B->transfer(s + "/Ordner ä", other, true, [](qint64 done, qint64) { return done < 1; }, &t, &err);
+        check(!ok && tree(s) == all && read(s + "/Ordner ä/big.bin") == big && tree(other).isEmpty(), "cancelled move keeps the original, leaves nothing", err);
+    }
+    ok = B->transfer(s + "/Ordner ä", other, true, nullptr, &t, &err);
+    check(ok && tree(t) == want && read(t + "/big.bin") == big && !QFileInfo::exists(s + "/Ordner ä"), "move folder to another storage", err);
+    check(read(s + "/bleibt.txt") == "bleibt\n", "link target outside the folder untouched");
+    const QString there = t;
+    ok = B->transfer(there, s, true, nullptr, &t, &err);
+    check(ok && tree(t) == want && read(t + "/big.bin") == big && tree(other).isEmpty(), "and back", err);
+    ok = B->transfer(s + "/bleibt.txt", "/usr/bin", false, nullptr, &t, &err);
+    check(!ok, "copy to a folder without rights refused", err);
+
+    // an unreadable folder stops everything before it starts
+    const QByteArray locked = QFile::encodeName(s + "/Ordner ä/leer");
+    chmod(locked.constData(), 0);
+    ok = B->removePath(s + "/Ordner ä", nullptr, &err);
+    check(!ok && QFile::exists(s + "/Ordner ä/big.bin") && QFile::exists(s + "/Ordner ä/Unter/.versteckt"), "delete with an unreadable folder deletes nothing", err);
+    ok = B->transfer(s + "/Ordner ä", d, false, nullptr, &t, &err);
+    check(!ok, "copy with an unreadable folder fails instead of leaving it out", err);
+    chmod(locked.constData(), 0755);
+
+    ok = B->removePath(s + "/Ordner ä/ziel-link", nullptr, &err);
+    check(ok && read(s + "/bleibt.txt") == "bleibt\n", "deleting a link keeps its target", err);
+    ok = B->removePath(s + "/Ordner ä", nullptr, &err);
+    check(ok && tree(s) == QStringList({ "/a.tar.gz", "/bleibt.txt" }), "delete folder", err + tree(s).join(" | "));
+    ok = B->removePath(s + "/a.tar.gz", nullptr, &err);
+    check(ok && !QFile::exists(s + "/a.tar.gz"), "delete file", err);
+    ok = B->removePath(s + "/a.tar.gz", nullptr, &err);
+    check(!ok, "delete a missing file reports it", err);
+    const QStringList left = tree(d).filter(".archivar-") + tree(s).filter(".archivar-") + tree(other).filter(".archivar-");
+    check(left.isEmpty(), "no temporary files left", left.join(" | "));
+    QDir(other).removeRecursively();
+}
+
 int main(int argc, char** argv)
 {
     setlocale(LC_ALL, "");
@@ -160,6 +273,12 @@ int main(int argc, char** argv)
     LocalBackend local;
     printf("######## local\n");
     runSuite(&local, w, big);
+    const QString other = QString("/tmp/archivar-test-%1").arg(getpid());
+    runFileOps(&local, w, other, big);
+    // only the check, nothing is deleted here
+    for (const char* p : { "/", "/usr", "/home", "/home/defaultuser", "/home/defaultuser/../defaultuser/", "/run/user", "/run/user/100000" })
+        check(!FileOps::blocked(p).isEmpty(), QString("protected: %1").arg(p), FileOps::blocked(p));
+    check(FileOps::blocked(w + "/src").isEmpty(), "ordinary folder not protected", FileOps::blocked(w + "/src"));
 
     // the same through the helper process (started as this user, without devel-su)
     printf("######## helper\n");
@@ -181,6 +300,7 @@ int main(int argc, char** argv)
             RemoteBackend remote(l);
             QThread::msleep(300);
             runSuite(&remote, w + "-helper", big);
+            runFileOps(&remote, w + "-helper", other, big);
             bool readable = false;
             const QVariantList items = remote.dir(w + "-helper", false, false, &readable);
             check(readable && items.size() > 5, QString("dir through helper (%1 items)").arg(items.size()));

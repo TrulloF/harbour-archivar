@@ -12,6 +12,30 @@ Page {
     Connections {
         target: Archive
         onRootModeChanged: dirModel.refresh()
+        onJobFinished: if (kind.indexOf("file") === 0) dirModel.refresh()
+    }
+
+    function transfer(path, move) {
+        pageStack.push(Qt.resolvedUrl("PickDialog.qml"), {
+            mode: "folder",
+            folder: dirModel.folder,
+            title: "„" + app.lastPart(path) + "“ " + (move ? "verschieben nach" : "kopieren nach"),
+            acceptLabel: move ? "Verschieben" : "Kopieren",
+            action: function(folder) { Archive.transferFile(path, folder, move) }
+        })
+    }
+
+    function confirmDelete(path, isDir) {
+        pageStack.push(Qt.resolvedUrl("ConfirmDialog.qml"), {
+            title: "„" + app.lastPart(path) + "“ löschen?",
+            text: (isDir ? "Der Ordner wird mit seinem ganzen Inhalt endgültig gelöscht."
+                         : "Die Datei wird endgültig gelöscht.") + "\n\n" + path,
+            acceptText: "Löschen",
+            action: function() {
+                Remorse.popupAction(page, "Lösche „" + app.lastPart(path) + "“",
+                                    function() { app.deleteFile(path) })
+            }
+        })
     }
 
     onStatusChanged: if (status === PageStatus.Activating) dirModel.refresh()
@@ -74,11 +98,32 @@ Page {
         }
 
         delegate: FileItem {
+            menu: fileMenu
             onClicked: {
                 if (model.isDir)
                     dirModel.folder = model.path
                 else
                     app.openArchive(model.path)
+            }
+            Component {
+                id: fileMenu
+                ContextMenu {
+                    MenuItem {
+                        text: "Kopieren"
+                        enabled: !Archive.busy
+                        onClicked: page.transfer(model.path, false)
+                    }
+                    MenuItem {
+                        text: "Verschieben"
+                        enabled: !Archive.busy
+                        onClicked: page.transfer(model.path, true)
+                    }
+                    MenuItem {
+                        text: "Löschen"
+                        enabled: !Archive.busy
+                        onClicked: page.confirmDelete(model.path, model.isDir)
+                    }
+                }
             }
         }
 
