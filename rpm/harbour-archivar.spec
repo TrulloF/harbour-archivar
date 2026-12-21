@@ -1,6 +1,6 @@
 Name:       harbour-archivar
 Summary:    Archive manager with previews
-Version:    0.3.6
+Version:    0.3.10
 Release:    1
 Group:      Qt/Qt
 License:    MIT
@@ -29,7 +29,7 @@ tar.xz, tar.bz2, tar.zst; RAR and ISO read only) and previews images
 # Nothing to unpack - we build directly from the source tree
 
 %build
-%qmake5 %{src_root}/harbour-archivar.pro
+%qmake5 %{src_root}/harbour-archivar.pro APP_VERSION=%{version}
 %make_build
 
 %install

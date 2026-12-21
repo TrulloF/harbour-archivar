@@ -21,6 +21,7 @@
 #include "rootmode.h"
 #include "locale.h"
 
+#include <archive.h>
 #include <cstdlib>
 
 static ArchiveSession* s_session = nullptr;
@@ -64,6 +65,8 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
     QScopedPointer<QQuickView> view(SailfishApp::createView());
     view->engine()->addImageProvider(QStringLiteral("archivar"), new ArchiveImageProvider(&session));
     view->rootContext()->setContextProperty(QStringLiteral("startFile"), startFile);
+    view->rootContext()->setContextProperty(QStringLiteral("appVersion"), QStringLiteral(APP_VERSION));
+    view->rootContext()->setContextProperty(QStringLiteral("libarchiveVersion"), QString::fromLatin1(archive_version_string()));
     view->setSource(SailfishApp::pathToMainQml());
     view->show();
     return app->exec();

@@ -11,7 +11,26 @@ Page {
         target: Archive
         onRecentChanged: page.recent = Archive.recent()
     }
-    onStatusChanged: if (status === PageStatus.Activating) recent = Archive.recent()
+    onStatusChanged: {
+        if (status === PageStatus.Activating) {
+            recent = Archive.recent()
+            places = dirModel.places()
+        }
+    }
+    // a memory card or network drive may have come or gone meanwhile, and
+    // other apps may have deleted archives
+    Connections {
+        target: Qt.application
+        onActiveChanged: {
+            if (Qt.application.active) {
+                page.places = dirModel.places()
+                page.recent = Archive.recent()
+            }
+        }
+    }
+
+    DirModel { id: dirModel } // only for its list of places
+    property var places: dirModel.places()
 
     SilicaListView {
         id: list
@@ -21,6 +40,35 @@ Page {
         header: Column {
             width: parent.width
             PageHeader { title: "Archivar" }
+            SectionHeader { text: "Archiv öffnen aus" }
+            Repeater {
+                model: page.places
+                BackgroundItem {
+                    id: place
+                    width: list.width
+                    height: Theme.itemSizeSmall
+                    onClicked: pageStack.push(Qt.resolvedUrl("BrowserPage.qml"), { folder: modelData.path })
+                    Icon {
+                        id: placeIcon
+                        x: Theme.horizontalPageMargin
+                        anchors.verticalCenter: parent.verticalCenter
+                        source: modelData.icon
+                        highlighted: place.highlighted
+                    }
+                    Label {
+                        anchors {
+                            left: placeIcon.right
+                            leftMargin: Theme.paddingMedium
+                            right: parent.right
+                            rightMargin: Theme.horizontalPageMargin
+                            verticalCenter: parent.verticalCenter
+                        }
+                        text: modelData.name
+                        truncationMode: TruncationMode.Fade
+                        color: place.highlighted ? Theme.highlightColor : Theme.primaryColor
+                    }
+                }
+            }
             SectionHeader {
                 text: "Zuletzt geöffnet"
                 visible: list.count > 0
@@ -29,6 +77,10 @@ Page {
 
         PullDownMenu {
             busy: Archive.rootStarting
+            MenuItem {
+                text: "Über Archivar"
+                onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
+            }
             MenuItem {
                 visible: !Archive.rootMode && !Archive.rootStarting && !Archive.busy
                 text: "Root-Modus starten"
@@ -49,10 +101,6 @@ Page {
                         app.pushWhenIdle(Qt.resolvedUrl("CreateDialog.qml"), { sources: paths })
                     }
                 })
-            }
-            MenuItem {
-                text: "Archiv öffnen"
-                onClicked: pageStack.push(Qt.resolvedUrl("BrowserPage.qml"))
             }
         }
 
@@ -86,11 +134,13 @@ Page {
                 }
             }
             onClicked: {
-                if (!modelData.exists) {
-                    Notices.show("Die Datei gibt es nicht mehr", Notice.Short, Notice.Bottom)
+                if (Archive.fileExists(modelData.path)) {
+                    app.openArchive(modelData.path)
                     return
                 }
-                app.openArchive(modelData.path)
+                Notices.show(modelData.exists ? "Die Datei gibt es nicht mehr"
+                                              : "Die Datei ist derzeit nicht erreichbar", Notice.Short, Notice.Bottom)
+                page.recent = Archive.recent() // last: this deletes the item
             }
 
             Image {
@@ -118,7 +168,7 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: (modelData.exists ? app.sizeText(modelData.size) + " · " : "nicht mehr vorhanden · ") + modelData.folder
+                    text: (modelData.exists ? app.sizeText(modelData.size) + " · " : "derzeit nicht erreichbar · ") + modelData.folder
                     font.pixelSize: Theme.fontSizeExtraSmall
                     truncationMode: TruncationMode.Fade
                     color: item.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor
@@ -126,11 +176,6 @@ Page {
             }
         }
 
-        ViewPlaceholder {
-            enabled: list.count === 0
-            text: "Noch keine Archive geöffnet"
-            hintText: "Zum Öffnen oder Erstellen nach unten ziehen"
-        }
         VerticalScrollDecorator {}
     }
     RootLabel { view: list }

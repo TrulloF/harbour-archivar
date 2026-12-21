@@ -1,5 +1,6 @@
 #include "archivesession.h"
 #include "backend.h"
+#include "recentfiles.h"
 #include "rootmode.h"
 
 #include <QCollator>
@@ -854,9 +855,39 @@ static QSettings* settings()
     return &s;
 }
 
+// The state of every listed file. Deleted ones are only hidden, so an entry
+// comes back with its file; addRecent() drops them for good. The volume is
+// noted while the file is there (see recentfiles.h).
+static QVector<RecentFiles::State> recentStates(const QStringList& list)
+{
+    const QString key = QStringLiteral("recentVolumes");
+    const QVariantMap old = settings()->value(key).toMap();
+    const QVector<bool> there = backend()->exists(list);
+    const QByteArray mounts = RecentFiles::mountTable();
+    QVariantMap volumes;
+    QVector<RecentFiles::State> out;
+    for (int i = 0; i < list.size(); ++i) {
+        const QString& p = list.at(i);
+        const bool seen = there.value(i);
+        const QString volume = seen ? RecentFiles::volumeOf(p, mounts) : old.value(p).toString();
+        if (!volume.isEmpty())
+            volumes.insert(p, volume);
+        out << RecentFiles::stateOf(p, seen, backend()->isRoot(), volume, mounts);
+    }
+    if (volumes != old)
+        settings()->setValue(key, volumes);
+    return out;
+}
+
 void ArchiveSession::addRecent(const QString& path)
 {
-    QStringList list = settings()->value(QStringLiteral("recent")).toStringList();
+    const QStringList old = settings()->value(QStringLiteral("recent")).toStringList();
+    const QVector<RecentFiles::State> states = recentStates(old);
+    QStringList list;
+    for (int i = 0; i < old.size(); ++i) {
+        if (states.at(i) != RecentFiles::Gone)
+            list << old.at(i);
+    }
     list.removeAll(path);
     list.prepend(path);
     while (list.size() > 20)
@@ -896,15 +927,17 @@ QVariantList ArchiveSession::recent() const
 {
     QVariantList out;
     const QStringList list = settings()->value(QStringLiteral("recent")).toStringList();
-    const QVector<bool> there = backend()->exists(list);
+    const QVector<RecentFiles::State> states = recentStates(list);
     for (int i = 0; i < list.size(); ++i) {
+        if (states.at(i) == RecentFiles::Gone)
+            continue;
         const QString& p = list.at(i);
         const QFileInfo fi(p);
         QVariantMap m;
         m.insert(QStringLiteral("path"), p);
         m.insert(QStringLiteral("name"), fi.fileName());
         m.insert(QStringLiteral("folder"), fi.absolutePath());
-        m.insert(QStringLiteral("exists"), there.value(i));
+        m.insert(QStringLiteral("exists"), states.at(i) == RecentFiles::There);
         m.insert(QStringLiteral("size"), fi.size());
         out << m;
     }

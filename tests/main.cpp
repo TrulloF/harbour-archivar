@@ -3,6 +3,7 @@
 #include "../src/locale.h"
 #include "../src/backend.h"
 #include "../src/fileops.h"
+#include "../src/recentfiles.h"
 #include <QDateTime>
 #include <sys/stat.h>
 #include "../src/rootmode.h"
@@ -34,6 +35,44 @@ static void check(bool ok, const QString& what, const QString& err = QString())
 static void write(const QString& p, const QByteArray& d) { QDir().mkpath(QFileInfo(p).absolutePath()); QFile f(p); f.open(QIODevice::WriteOnly); f.write(d); }
 static QByteArray read(const QString& p) { QFile f(p); f.open(QIODevice::ReadOnly); return f.readAll(); }
 static QStringList paths(const QVector<Entry>& es, bool withImplicit = true) { QStringList l; for (auto& e : es) if (withImplicit || !e.implicitDir) l << e.path + (e.dir ? "/" : ""); l.sort(); return l; }
+
+static void runRecent(const QString& w)
+{
+    using namespace RecentFiles;
+    printf("== recent list\n");
+    const QString d = w + "/recent", card = d + "/card", nas = d + "/my nas";
+    QDir(d).removeRecursively();
+    write(d + "/a.zip", "x"); write(card + "/b.zip", "x"); write(nas + "/c.zip", "x"); write(d + "/sub/d.zip", "x");
+    const QByteArray base = "rootfs / ext4 rw 0 0\n";
+    const QByteArray on = base + "/dev/x " + QFile::encodeName(card) + " ext4 rw 0 0\n"
+            + "nas: " + QFile::encodeName(d) + "/my\\040nas fuse.rclone rw 0 0\n";
+    check(volumeOf(d + "/a.zip", on) == "/", "volume of a file on the phone", volumeOf(d + "/a.zip", on));
+    check(volumeOf(card + "/b.zip", on) == card, "volume of a file on the card");
+    check(volumeOf(nas + "/c.zip", on) == nas, "volume with a blank in its name", volumeOf(nas + "/c.zip", on));
+    check(volumeOf(d + "/cardboard/x.zip", on) == "/", "similar folder name is not the card");
+    QFile::link(card, d + "/link");
+    check(volumeOf(d + "/link/b.zip", on) == card, "volume through a link");
+    check(stateOf(d + "/a.zip", true, false, "/", on) == There, "file is there");
+    QFile::remove(d + "/a.zip"); QFile::remove(card + "/b.zip"); QFile::remove(nas + "/c.zip"); QDir(d + "/sub").removeRecursively();
+    check(stateOf(d + "/a.zip", false, false, "/", on) == Gone, "deleted file");
+    check(stateOf(d + "/sub/d.zip", false, false, "/", on) == Gone, "deleted with its folder");
+    check(stateOf(card + "/b.zip", false, false, card, on) == Gone, "deleted from the card");
+    check(stateOf(card + "/b.zip", false, false, card, base) == Unreachable, "card taken out, mount point left");
+    check(stateOf(nas + "/c.zip", false, false, nas, on) == Gone, "deleted from the network drive");
+    check(stateOf(nas + "/c.zip", false, false, nas, base) == Unreachable, "network drive not mounted");
+    QDir(card).removeRecursively();
+    check(stateOf(card + "/b.zip", false, false, card, base) == Unreachable, "card taken out, mount point gone");
+    check(stateOf(d + "/a.zip", false, false, QString(), on) == Unreachable, "volume unknown");
+    check(stateOf(d + "/a.zip", false, false, "/", QByteArray()) == Unreachable, "no mount table");
+    write(d + "/locked/e.zip", "x");
+    ::chmod(QFile::encodeName(d + "/locked").constData(), 0);
+    if (::geteuid() != 0) {
+        check(stateOf(d + "/locked/e.zip", false, false, "/", on) == Unreachable, "no permission as user");
+        check(stateOf(d + "/locked/e.zip", false, true, "/", on) == Gone, "root says it is missing");
+    }
+    ::chmod(QFile::encodeName(d + "/locked").constData(), 0700);
+    check(!volumeOf(w, mountTable()).isEmpty(), "real mount table", volumeOf(w, mountTable()));
+}
 
 static void runSuite(Backend* B, const QString& w, const QByteArray& big)
 {
@@ -343,6 +382,7 @@ int main(int argc, char** argv)
         check(!FileOps::blocked(p).isEmpty(), QString("protected: %1").arg(p), FileOps::blocked(p));
     check(FileOps::blocked(w + "/src").isEmpty(), "ordinary folder not protected", FileOps::blocked(w + "/src"));
 
+    runRecent(w);
     // the same through the helper process (started as this user, without devel-su)
     printf("######## helper\n");
     {

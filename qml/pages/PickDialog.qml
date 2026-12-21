@@ -37,9 +37,15 @@ Dialog {
         target: Archive
         onRootModeChanged: dirModel.refresh()
     }
+    onFolderChanged: list.scrolled = false
 
     SilicaListView {
         id: list
+        // the header gets its full height late and grows upwards, out of view;
+        // stay at the top until the user scrolls
+        property bool scrolled: false
+        onMovementStarted: scrolled = true
+        onOriginYChanged: if (!scrolled) contentY = originY
         anchors.fill: parent
         model: dirModel
 
@@ -49,6 +55,34 @@ Dialog {
                 acceptText: dialog.mode === "files" && dialog.selectedCount > 0
                             ? dialog.acceptLabel + " (" + dialog.selectedCount + ")" : dialog.acceptLabel
                 title: dialog.title
+            }
+            ComboBox {
+                id: placeBox
+                readonly property var places: dirModel.places()
+                readonly property int place: {
+                    // the deepest place that holds the folder
+                    var best = -1
+                    for (var i = 0; i < places.length; i++) {
+                        var p = places[i].path
+                        if ((dirModel.folder + "/").indexOf(p === "/" ? p : p + "/") === 0
+                                && (best < 0 || p.length > places[best].path.length))
+                            best = i
+                    }
+                    return best
+                }
+                label: "Ort"
+                value: place >= 0 ? places[place].name : ""
+                automaticSelection: false
+                currentIndex: -1
+                menu: ContextMenu {
+                    Repeater {
+                        model: placeBox.places
+                        MenuItem {
+                            text: modelData.name
+                            onClicked: dirModel.folder = modelData.path
+                        }
+                    }
+                }
             }
             Label {
                 x: Theme.horizontalPageMargin
@@ -62,7 +96,7 @@ Dialog {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: dialog.mode === "files"
-                text: "Antippen wählt eine Datei; Ordner über das Kontextmenü (lange drücken)"
+                text: "Antippen wählt eine Datei. Einen ganzen Ordner wählt ein Tipp auf sein Symbol."
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.secondaryColor
@@ -116,19 +150,14 @@ Dialog {
                 text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
                 onClicked: dirModel.showHidden = !dirModel.showHidden
             }
-            Repeater {
-                model: dirModel.places()
-                MenuItem {
-                    text: modelData.name
-                    onClicked: dirModel.folder = modelData.path
-                }
-            }
         }
 
         delegate: FileItem {
             dimmed: false
             selected: dialog.selectionRevision >= 0 && dialog.selected[model.path] === true
             menu: dialog.mode === "files" && model.isDir ? folderMenu : null
+            iconSelects: dialog.mode === "files" && model.isDir
+            onIconClicked: dialog.toggle(model.path)
             onClicked: {
                 if (model.isDir)
                     dirModel.folder = model.path
@@ -174,6 +203,9 @@ Dialog {
                     errorHighlight: nf.problem !== ""
                     focus: true
                     onTextChanged: nf.problem = ""
+                    EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                    EnterKey.enabled: nf.canAccept
+                    EnterKey.onClicked: nf.accept()
                 }
             }
             onAccepted: {

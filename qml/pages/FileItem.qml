@@ -6,6 +6,8 @@ ListItem {
     id: item
     property bool selected: false
     property bool dimmed: !model.isDir && !model.isArchive
+    property bool iconSelects: false // tapping the icon is separate from tapping the row
+    signal iconClicked()
 
     contentHeight: Theme.itemSizeSmall
     highlighted: down || selected
@@ -19,6 +21,13 @@ ListItem {
         height: width
         sourceSize.width: width
         opacity: item.dimmed ? 0.5 : 1
+    }
+    MouseArea {
+        enabled: item.iconSelects
+        width: icon.x + icon.width + Theme.paddingMedium / 2
+        height: item.contentHeight
+        onClicked: item.iconClicked()
+        onPressAndHold: if (item.menu) item.openMenu()
     }
     Column {
         anchors {

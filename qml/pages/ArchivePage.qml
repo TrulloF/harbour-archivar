@@ -25,6 +25,14 @@ Page {
         selectionRevision++
     }
 
+    // the icon of a row selects it, without the menu; the last one ends the selection
+    function toggleByIcon(path) {
+        selecting = true
+        toggle(path)
+        if (selectedCount === 0)
+            endSelection()
+    }
+
     function clearSelection() {
         selected = {}
         selectedCount = 0
@@ -155,11 +163,6 @@ Page {
                 onClicked: page.addFiles()
             }
             MenuItem {
-                visible: list.count > 0
-                text: page.selecting ? "Auswahl beenden" : "Auswählen"
-                onClicked: page.selecting ? page.endSelection() : (page.selecting = true)
-            }
-            MenuItem {
                 visible: list.count > 0 && !page.selecting
                 text: page.folder ? "Diesen Ordner entpacken" : "Alles entpacken"
                 onClicked: page.extractDialog(page.folder ? [page.folder] : [])
@@ -213,6 +216,12 @@ Page {
                     source: "image://theme/icon-s-secure"
                 }
             }
+            MouseArea {
+                width: iconBox.x + iconBox.width + Theme.paddingMedium / 2
+                height: item.contentHeight
+                onClicked: page.toggleByIcon(item.e.path)
+                onPressAndHold: if (!page.selecting) item.openMenu()
+            }
             Column {
                 anchors {
                     left: iconBox.right
@@ -256,6 +265,10 @@ Page {
                         visible: !item.e.dir && (item.e.kind === "text" || item.e.kind === "image")
                         text: "Mit App öffnen"
                         onClicked: Archive.openExternally(item.e.path)
+                    }
+                    MenuItem {
+                        text: "Auswählen"
+                        onClicked: page.toggleByIcon(item.e.path)
                     }
                     MenuItem {
                         text: "Entpacken …"

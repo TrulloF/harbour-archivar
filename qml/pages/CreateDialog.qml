@@ -44,6 +44,9 @@ Dialog {
                 placeholderText: "Name"
                 text: dialog.sources.length === 1 ? Archive.baseNameOf(dialog.sources[0]) : "Archiv"
                 inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
+                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                EnterKey.enabled: dialog.canAccept
+                EnterKey.onClicked: dialog.accept()
             }
             ComboBox {
                 id: formatBox
@@ -79,6 +82,8 @@ Dialog {
                 width: parent.width
                 label: "Passwort (leer = ohne)"
                 placeholderText: "Passwort (leer = ohne)"
+                EnterKey.iconSource: text.length > 0 ? "image://theme/icon-m-enter-next" : "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: if (text.length > 0) pw2.focus = true; else focus = false
             }
             PasswordField {
                 id: pw2
@@ -87,6 +92,9 @@ Dialog {
                 label: dialog.passwordOk ? "Passwort wiederholen" : "Die Passwörter stimmen nicht überein"
                 placeholderText: "Passwort wiederholen"
                 errorHighlight: !dialog.passwordOk
+                EnterKey.iconSource: "image://theme/icon-m-enter-accept"
+                EnterKey.enabled: dialog.canAccept
+                EnterKey.onClicked: dialog.accept()
             }
             Label {
                 x: Theme.horizontalPageMargin

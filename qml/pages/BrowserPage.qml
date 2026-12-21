@@ -65,13 +65,6 @@ Page {
                 text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
                 onClicked: dirModel.showHidden = !dirModel.showHidden
             }
-            Repeater {
-                model: dirModel.places()
-                MenuItem {
-                    text: modelData.name
-                    onClicked: dirModel.folder = modelData.path
-                }
-            }
         }
 
         delegate: FileItem {
