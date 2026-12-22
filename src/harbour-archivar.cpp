@@ -8,6 +8,8 @@
 #include <QQmlEngine>
 #include <QQuickView>
 #include <QUrl>
+#include <QDir>
+#include <QFileInfo>
 #include <QtQml>
 
 #include <clocale>
@@ -32,6 +34,30 @@ static QObject* sessionProvider(QQmlEngine*, QJSEngine*)
     return s_session;
 }
 
+// One-time move into our common folder layout (github/CLAUDE.md, "Folders"):
+// ~/.config, ~/.local/share and ~/.cache/io.github.trullof/<app>. Only while
+// the new place is still free, so a newer state is never overwritten.
+static bool moveOnce(const QString& from, const QString& to)
+{
+    if (!QFileInfo::exists(from) || QFileInfo::exists(to))
+        return false;
+    QDir().mkpath(QFileInfo(to).absolutePath());
+    if (!QDir().rename(from, to)) {
+        qWarning("Could not move %s to %s", qPrintable(from), qPrintable(to));
+        return false;
+    }
+    return true;
+}
+
+// up to 0.3.10: ~/.local/share/harbour-archivar/archivar.ini and ~/.cache/harbour-archivar
+static void migrateFolders()
+{
+    const QString home = QDir::homePath();
+    moveOnce(home + QStringLiteral("/.local/share/harbour-archivar/archivar.ini"), ArchiveSession::settingsFile());
+    QDir().rmdir(home + QStringLiteral("/.local/share/harbour-archivar"));
+    QDir(home + QStringLiteral("/.cache/harbour-archivar")).removeRecursively(); // previews only
+}
+
 Q_DECL_EXPORT int main(int argc, char* argv[])
 {
     // the launcher hands out umask 0; extracted files get normal permissions
@@ -45,6 +71,9 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
         return runRootHelper(atoi(argv[2]));
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
+    app->setOrganizationName(QStringLiteral("io.github.trullof"));
+    app->setApplicationName(QStringLiteral("harbour-archivar"));
+    migrateFolders();
 
     // an archive given on the command line (opened from a file manager)
     QString startFile;

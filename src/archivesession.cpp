@@ -9,6 +9,7 @@
 #include <QDir>
 #include <QFileInfo>
 #include <QSettings>
+#include <QStandardPaths>
 #include <QTextCodec>
 #include <QUrl>
 #include <QtConcurrent>
@@ -124,9 +125,14 @@ ArchiveSession::~ArchiveSession()
         QDir(d).removeRecursively();
 }
 
+QString ArchiveSession::settingsFile()
+{
+    return QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation) + QStringLiteral("/harbour-archivar.conf");
+}
+
 QString ArchiveSession::cacheDir() const
 {
-    return QDir::homePath() + QStringLiteral("/.cache/harbour-archivar");
+    return QStandardPaths::writableLocation(QStandardPaths::CacheLocation);
 }
 
 void ArchiveSession::snapshot(QString* file, QByteArray* pass) const
@@ -851,7 +857,7 @@ void ArchiveSession::deleteFile(const QString& path)
 
 static QSettings* settings()
 {
-    static QSettings s(QDir::homePath() + QStringLiteral("/.local/share/harbour-archivar/archivar.ini"), QSettings::IniFormat);
+    static QSettings s(ArchiveSession::settingsFile(), QSettings::IniFormat);
     return &s;
 }
 

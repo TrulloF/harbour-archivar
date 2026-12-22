@@ -43,6 +43,8 @@ class ArchiveSession : public QObject
     Q_PROPERTY(bool rootStarting READ rootStarting NOTIFY rootModeChanged)
 
 public:
+    // settings and the recent list (our common folders, github/CLAUDE.md)
+    static QString settingsFile();
     explicit ArchiveSession(QObject* parent = nullptr);
     ~ArchiveSession() override;
 

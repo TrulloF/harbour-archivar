@@ -5,8 +5,10 @@ QT += quick concurrent
 
 QMAKE_LFLAGS += -rdynamic
 
-# from the spec, for the about page
-isEmpty(APP_VERSION): APP_VERSION = dev
+# The version lives only in the spec (Version:). qmake runs in the build
+# engine, so it can read the spec from the source tree (shown on the About page).
+APP_VERSION = $$system("grep -m1 '^Version:' $$_PRO_FILE_PWD_/rpm/harbour-archivar.spec | tr -s ' ' | cut -d' ' -f2 | tr -cd '[:alnum:].'")
+isEmpty(APP_VERSION): error("Could not read Version: from rpm/harbour-archivar.spec")
 DEFINES += APP_VERSION=\\\"$$APP_VERSION\\\"
 
 # libarchive from the system (zip, 7z, tar, rar, iso …); plain LIBS, PKGCONFIG
