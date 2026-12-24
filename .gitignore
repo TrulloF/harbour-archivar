@@ -21,3 +21,4 @@ tests/.qmake.stash
 
 # Local notes for Claude Code, not published
 CLAUDE.md
+translations/*.qm

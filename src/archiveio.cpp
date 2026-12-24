@@ -1,4 +1,5 @@
 #include "archiveio.h"
+#include <QCoreApplication>
 
 #include <archive.h>
 #include <archive_entry.h>
@@ -27,7 +28,7 @@ const int kBlock = 64 * 1024;
 QString errorOf(archive* a)
 {
     const char* s = archive_error_string(a);
-    return s ? QString::fromUtf8(s) : QStringLiteral("unbekannter Fehler");
+    return s ? QString::fromUtf8(s) : QCoreApplication::translate("ArchiveIO", "unbekannter Fehler");
 }
 
 QString pathOf(archive_entry* e)
@@ -145,7 +146,7 @@ bool forEach(const QString& file, const QByteArray& pass, Info* info, QString* e
                 if (raw && archive_filter_count(a) <= 1) {
                     // not compressed either: really unknown
                     if (err)
-                        *err = QStringLiteral("Unbekanntes Archivformat");
+                        *err = QCoreApplication::translate("ArchiveIO", "Unbekanntes Archivformat");
                     archive_read_free(a);
                     return false;
                 }
@@ -205,7 +206,7 @@ bool setupWriter(archive* w, const QString& format, QString* err)
     }
     if (r < ARCHIVE_WARN) {
         if (err)
-            *err = QStringLiteral("Format %1 kann nicht geschrieben werden: %2").arg(format, errorOf(w));
+            *err = QCoreApplication::translate("ArchiveIO", "Format %1 kann nicht geschrieben werden: %2").arg(format, errorOf(w));
         return false;
     }
     return true;
@@ -235,7 +236,7 @@ bool setupWriterLike(archive* w, const Info& info, QString* err)
     }
     if (r < ARCHIVE_WARN) {
         if (err)
-            *err = QStringLiteral("Dieses Format kann nicht geschrieben werden: %1").arg(errorOf(w));
+            *err = QCoreApplication::translate("ArchiveIO", "Dieses Format kann nicht geschrieben werden: %1").arg(errorOf(w));
         return false;
     }
     return true;
@@ -260,7 +261,7 @@ bool copyData(archive* in, archive* out, const std::function<bool()>& tick, QStr
         }
         if (tick && !tick()) {
             if (err)
-                *err = QStringLiteral("Abgebrochen");
+                *err = QCoreApplication::translate("ArchiveIO", "Abgebrochen");
             return false;
         }
     }
@@ -284,8 +285,8 @@ struct Skipped {
     {
         if (count == 0)
             return QString();
-        return count == 1 ? QStringLiteral("Ausgelassen (Socket, Pipe oder Gerät): %1").arg(first)
-                          : QStringLiteral("%1 Einträge ausgelassen (Sockets, Pipes oder Geräte), z. B. %2").arg(count).arg(first);
+        return count == 1 ? QCoreApplication::translate("ArchiveIO", "Ausgelassen (Socket, Pipe oder Gerät): %1").arg(first)
+                          : QCoreApplication::translate("ArchiveIO", "%1 Einträge ausgelassen (Sockets, Pipes oder Geräte), z. B. %2").arg(count).arg(first);
     }
 };
 
@@ -297,7 +298,7 @@ bool collectFolder(const QString& disk, const QString& arc, QVector<DiskItem>* i
     const QFileInfo self(disk);
     if (!self.isReadable() || !self.isExecutable()) {
         if (err)
-            *err = QStringLiteral("Der Ordner %1 kann nicht gelesen werden. Es wurde nichts gepackt.").arg(disk);
+            *err = QCoreApplication::translate("ArchiveIO", "Der Ordner %1 kann nicht gelesen werden. Es wurde nichts gepackt.").arg(disk);
         return false;
     }
     const QFileInfoList list = QDir(disk).entryInfoList(
@@ -308,7 +309,7 @@ bool collectFolder(const QString& disk, const QString& arc, QVector<DiskItem>* i
         struct stat st;
         if (::lstat(QFile::encodeName(p).constData(), &st) != 0) {
             if (err)
-                *err = QStringLiteral("Kann %1 nicht lesen: %2").arg(p, QString::fromLocal8Bit(strerror(errno)));
+                *err = QCoreApplication::translate("ArchiveIO", "Kann %1 nicht lesen: %2").arg(p, QString::fromLocal8Bit(strerror(errno)));
             return false;
         }
         if (S_ISLNK(st.st_mode)) {
@@ -316,7 +317,7 @@ bool collectFolder(const QString& disk, const QString& arc, QVector<DiskItem>* i
             const ssize_t n = ::readlink(QFile::encodeName(p).constData(), buf, sizeof(buf));
             if (n <= 0 || n >= ssize_t(sizeof(buf))) {
                 if (err)
-                    *err = QStringLiteral("Kann den Link %1 nicht lesen").arg(p);
+                    *err = QCoreApplication::translate("ArchiveIO", "Kann den Link %1 nicht lesen").arg(p);
                 return false;
             }
             items->append({ p, a, false, 0, QFile::decodeName(QByteArray(buf, int(n))) });
@@ -342,7 +343,7 @@ bool collect(const QStringList& sources, const QString& target, QVector<DiskItem
         const QFileInfo fi(src);
         if (!fi.exists()) {
             if (err)
-                *err = QStringLiteral("Nicht gefunden: %1").arg(src);
+                *err = QCoreApplication::translate("ArchiveIO", "Nicht gefunden: %1").arg(src);
             return false;
         }
         const QString base = prefix + fi.fileName();
@@ -358,7 +359,7 @@ bool collect(const QStringList& sources, const QString& target, QVector<DiskItem
     }
     if (items->isEmpty()) {
         if (err)
-            *err = skipped->count ? skipped->text() : QStringLiteral("Nichts zum Packen ausgewählt");
+            *err = skipped->count ? skipped->text() : QCoreApplication::translate("ArchiveIO", "Nichts zum Packen ausgewählt");
         return false;
     }
     return true;
@@ -402,7 +403,7 @@ bool writeDiskItem(archive* w, const DiskItem& item, qint64* done, const Progres
     QFile f(item.disk);
     if (!f.open(QIODevice::ReadOnly)) {
         if (err)
-            *err = QStringLiteral("Kann %1 nicht lesen: %2").arg(item.disk, f.errorString());
+            *err = QCoreApplication::translate("ArchiveIO", "Kann %1 nicht lesen: %2").arg(item.disk, f.errorString());
         return false;
     }
     QByteArray buf(kBlock, Qt::Uninitialized);
@@ -411,7 +412,7 @@ bool writeDiskItem(archive* w, const DiskItem& item, qint64* done, const Progres
         const qint64 n = f.read(buf.data(), qMin<qint64>(buf.size(), item.size - written));
         if (n <= 0) {
             if (err)
-                *err = QStringLiteral("Kann %1 nicht lesen").arg(item.disk);
+                *err = QCoreApplication::translate("ArchiveIO", "Kann %1 nicht lesen").arg(item.disk);
             return false;
         }
         if (archive_write_data(w, buf.constData(), size_t(n)) < 0) {
@@ -423,7 +424,7 @@ bool writeDiskItem(archive* w, const DiskItem& item, qint64* done, const Progres
         *done += n;
         if (progress && !progress(*done, total)) {
             if (err)
-                *err = QStringLiteral("Abgebrochen");
+                *err = QCoreApplication::translate("ArchiveIO", "Abgebrochen");
             return false;
         }
     }
@@ -512,12 +513,12 @@ bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, in
     QString verr;
     if (!verify(tmp.fileName(), pass, &count, &verr)) {
         if (err)
-            *err = QStringLiteral("Die Prüfung der neuen Datei ist fehlgeschlagen, das Original bleibt unverändert: %1").arg(verr);
+            *err = QCoreApplication::translate("ArchiveIO", "Die Prüfung der neuen Datei ist fehlgeschlagen, das Original bleibt unverändert: %1").arg(verr);
         return false;
     }
     if (count != expected) {
         if (err)
-            *err = QStringLiteral("Die neue Datei enthält %1 statt %2 Einträge, das Original bleibt unverändert.").arg(count).arg(expected);
+            *err = QCoreApplication::translate("ArchiveIO", "Die neue Datei enthält %1 statt %2 Einträge, das Original bleibt unverändert.").arg(count).arg(expected);
         return false;
     }
     if (keepModeOf >= 0)
@@ -526,15 +527,15 @@ bool commit(QTemporaryFile& tmp, const QString& dest, const QByteArray& pass, in
         giveTo(tmp.fileName(), *owner);
     if (!flush(tmp.fileName(), false)) {
         if (err)
-            *err = QStringLiteral("Die neue Datei konnte nicht sicher gespeichert werden: %1").arg(QString::fromLocal8Bit(strerror(errno)));
+            *err = QCoreApplication::translate("ArchiveIO", "Die neue Datei konnte nicht sicher gespeichert werden: %1").arg(QString::fromLocal8Bit(strerror(errno)));
         return false;
     }
     const QByteArray from = QFile::encodeName(tmp.fileName()), to = QFile::encodeName(dest);
     if ((replace ? ::rename(from.constData(), to.constData()) : renameNoReplace(from, to)) != 0) {
         if (err && errno == EEXIST)
-            *err = QStringLiteral("Die Datei %1 gibt es inzwischen schon.").arg(dest);
+            *err = QCoreApplication::translate("ArchiveIO", "Die Datei %1 gibt es inzwischen schon.").arg(dest);
         else if (err)
-            *err = QStringLiteral("Kann die neue Datei nicht an ihren Platz bringen: %1").arg(QString::fromLocal8Bit(strerror(errno)));
+            *err = QCoreApplication::translate("ArchiveIO", "Kann die neue Datei nicht an ihren Platz bringen: %1").arg(QString::fromLocal8Bit(strerror(errno)));
         return false;
     }
     tmp.setAutoRemove(false); // it is the archive now
@@ -548,7 +549,7 @@ bool openTemp(QTemporaryFile& tmp, const QString& nextTo, QString* err)
     tmp.setFileTemplate(fi.absolutePath() + QStringLiteral("/.") + fi.fileName() + QStringLiteral(".archivar-XXXXXX"));
     if (!tmp.open()) {
         if (err)
-            *err = QStringLiteral("Kann im Ordner %1 keine Datei anlegen: %2").arg(fi.absolutePath(), tmp.errorString());
+            *err = QCoreApplication::translate("ArchiveIO", "Kann im Ordner %1 keine Datei anlegen: %2").arg(fi.absolutePath(), tmp.errorString());
         return false;
     }
     tmp.close(); // libarchive writes it by name
@@ -623,7 +624,7 @@ bool list(const QString& file, const QByteArray& pass, QVector<Entry>* out, Info
     });
     if (cancelled) {
         if (err)
-            *err = QStringLiteral("Abgebrochen");
+            *err = QCoreApplication::translate("ArchiveIO", "Abgebrochen");
         return false;
     }
     if (!ok)
@@ -687,7 +688,7 @@ bool readEntry(const QString& file, const QByteArray& pass, const QString& path,
         return false;
     }
     if (ok && !found && err)
-        *err = QStringLiteral("Eintrag %1 nicht gefunden").arg(path);
+        *err = QCoreApplication::translate("ArchiveIO", "Eintrag %1 nicht gefunden").arg(path);
     return ok && found;
 }
 
@@ -763,7 +764,7 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
             return true;
         const QString rel = relative(p);
         if (!safe(rel)) {
-            failure = QStringLiteral("Unsicherer Pfad im Archiv abgelehnt: %1").arg(rawPath);
+            failure = QCoreApplication::translate("ArchiveIO", "Unsicherer Pfad im Archiv abgelehnt: %1").arg(rawPath);
             return false;
         }
         const QString target = base + QLatin1Char('/') + rel;
@@ -775,7 +776,7 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
             return true;
         }
         if (taken && S_ISDIR(there.st_mode)) {
-            failure = QStringLiteral("%1: Hier gibt es schon einen Ordner mit diesem Namen").arg(rel);
+            failure = QCoreApplication::translate("ArchiveIO", "%1: Hier gibt es schon einen Ordner mit diesem Namen").arg(rel);
             return false;
         }
         const bool viaPart = !dir && archive_entry_filetype(e) == AE_IFREG && !archive_entry_hardlink(e);
@@ -785,7 +786,7 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
         if (const char* hl = archive_entry_hardlink_utf8(e)) {
             const QString t = normalise(QString::fromUtf8(hl));
             if (!selected(t) || !safe(relative(t))) {
-                failure = QStringLiteral("Harter Link zeigt aus der Auswahl heraus: %1").arg(rawPath);
+                failure = QCoreApplication::translate("ArchiveIO", "Harter Link zeigt aus der Auswahl heraus: %1").arg(rawPath);
                 return false;
             }
             archive_entry_update_hardlink_utf8(e, (base + QLatin1Char('/') + relative(t)).toUtf8().constData());
@@ -819,12 +820,12 @@ bool extract(const QString& file, const QByteArray& pass, const QStringList& pat
                     struct statvfs fs;
                     if (::statvfs(QFile::encodeName(existing).constData(), &fs) == 0 && fs.f_blocks > 0
                         && quint64(fs.f_bavail) * fs.f_frsize < 200ull * 1024 * 1024) {
-                        failure = QStringLiteral("Der Speicher ist fast voll (weniger als 200 MB frei). Das Entpacken wurde angehalten.");
+                        failure = QCoreApplication::translate("ArchiveIO", "Der Speicher ist fast voll (weniger als 200 MB frei). Das Entpacken wurde angehalten.");
                         return false;
                     }
                 }
                 if (progress && !progress(archive_filter_bytes(a, -1), total)) {
-                    failure = QStringLiteral("Abgebrochen");
+                    failure = QCoreApplication::translate("ArchiveIO", "Abgebrochen");
                     return false;
                 }
             }
@@ -874,11 +875,11 @@ bool canWrite(const Info& info, QString* why)
     QString reason;
     const int base = info.formatCode & ARCHIVE_FORMAT_BASE_MASK;
     if (info.raw)
-        reason = QStringLiteral("Eine einzelne komprimierte Datei ist kein Archiv, das man ändern kann.");
+        reason = QCoreApplication::translate("ArchiveIO", "Eine einzelne komprimierte Datei ist kein Archiv, das man ändern kann.");
     else if (info.encrypted)
-        reason = QStringLiteral("Verschlüsselte Archive können nur gelesen werden.");
+        reason = QCoreApplication::translate("ArchiveIO", "Verschlüsselte Archive können nur gelesen werden.");
     else if (base != ARCHIVE_FORMAT_ZIP && base != ARCHIVE_FORMAT_7ZIP && base != ARCHIVE_FORMAT_TAR)
-        reason = QStringLiteral("Das Format %1 kann nur gelesen werden.").arg(info.format);
+        reason = QCoreApplication::translate("ArchiveIO", "Das Format %1 kann nur gelesen werden.").arg(info.format);
     if (why)
         *why = reason;
     return reason.isEmpty();
@@ -962,7 +963,7 @@ bool rewrite(const QString& path, const QByteArray& pass, const Changes& changes
         if (const char* hl = archive_entry_hardlink_utf8(e)) {
             const QString t = normalise(QString::fromUtf8(hl));
             if (removed(t)) {
-                failure = QStringLiteral("%1 ist ein harter Link auf eine gelöschte Datei").arg(p);
+                failure = QCoreApplication::translate("ArchiveIO", "%1 ist ein harter Link auf eine gelöschte Datei").arg(p);
                 return false;
             }
             const QString nt = renamed(t);
@@ -1056,7 +1057,7 @@ bool create(const QString& dest, const QString& format, const QStringList& sourc
             || archive_write_set_options(w, "zip:encryption=aes256") < ARCHIVE_WARN
             || archive_write_set_passphrase(w, zipPassword.constData()) < ARCHIVE_WARN) {
             if (err)
-                *err = QStringLiteral("Verschlüsselung wird hier nicht unterstützt: %1").arg(errorOf(w));
+                *err = QCoreApplication::translate("ArchiveIO", "Verschlüsselung wird hier nicht unterstützt: %1").arg(errorOf(w));
             archive_write_free(w);
             return false;
         }

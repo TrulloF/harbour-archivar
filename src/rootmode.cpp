@@ -1,4 +1,5 @@
 #include "rootmode.h"
+#include "translation.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -199,12 +200,13 @@ void RootHelper::handle(const QVariantMap& req, std::shared_ptr<std::atomic<bool
     emit post(res);
 }
 
-int runRootHelper(int fd)
+int runRootHelper(int fd, const QString& locale)
 {
     int argc = 1;
     char name[] = "harbour-archivar-root";
     char* argv[] = { name, nullptr };
     QCoreApplication app(argc, argv);
+    installTranslation(&app, locale);
     // the app's end of the socket is our only input: no terminal signals
     ::signal(SIGHUP, SIG_IGN);
     ::signal(SIGINT, SIG_IGN);
@@ -233,6 +235,7 @@ RootLaunch launchRootHelper(QByteArray password)
         return r;
     }
     int master = -1;
+    const QByteArray lang = QLocale::system().name().toLatin1();
     const pid_t pid = ::forkpty(&master, nullptr, nullptr, nullptr);
     if (pid < 0) {
         r.error = QStringLiteral("forkpty: %1").arg(QString::fromLocal8Bit(strerror(errno)));
@@ -247,7 +250,7 @@ RootLaunch launchRootHelper(QByteArray password)
         } else {
             ::dup2(sv[1], 3);
         }
-        ::execl(kDevelSu, "devel-su", kSelf, "--root-helper", "3", static_cast<char*>(nullptr));
+        ::execl(kDevelSu, "devel-su", kSelf, "--root-helper", "3", lang.constData(), static_cast<char*>(nullptr));
         ::_exit(127);
     }
     ::close(sv[1]);
@@ -283,7 +286,7 @@ RootLaunch launchRootHelper(QByteArray password)
             const bool written = ::write(master, line.constData(), size_t(line.size())) == line.size();
             line.fill('\0');
             if (!written)
-                return fail(QStringLiteral("Das Passwort konnte nicht übergeben werden."));
+                return fail(QCoreApplication::translate("RootMode", "Das Passwort konnte nicht übergeben werden."));
             sentPassword = true;
             term.clear();
         }
@@ -296,7 +299,7 @@ RootLaunch launchRootHelper(QByteArray password)
             if (Wire::takeFrame(&sockBuf, &hello)) {
                 if (hello.value(QStringLiteral("op")).toString() != QLatin1String("hello")
                     || hello.value(QStringLiteral("uid")).toInt() != 0)
-                    return fail(QStringLiteral("Der Hilfsprozess läuft nicht als root."));
+                    return fail(QCoreApplication::translate("RootMode", "Der Hilfsprozess läuft nicht als root."));
                 r.ok = true;
                 r.sock = sv[0];
                 r.pty = master;
@@ -309,13 +312,13 @@ RootLaunch launchRootHelper(QByteArray password)
             ::waitpid(pid, &status, WNOHANG);
             const QString said = QString::fromLocal8Bit(term).trimmed();
             if (said.contains(QLatin1String("Auth"), Qt::CaseInsensitive) || said.contains(QLatin1String("Authentication")))
-                return fail(QStringLiteral("Falsches Passwort"));
-            return fail(said.isEmpty() ? QStringLiteral("devel-su wurde beendet.") : QStringLiteral("devel-su: %1").arg(said));
+                return fail(QCoreApplication::translate("RootMode", "Falsches Passwort"));
+            return fail(said.isEmpty() ? QCoreApplication::translate("RootMode", "devel-su wurde beendet.") : QStringLiteral("devel-su: %1").arg(said));
         }
     }
     const QString said = QString::fromLocal8Bit(term).trimmed();
-    return fail(sentPassword ? QStringLiteral("Der Hilfsprozess meldet sich nicht. %1").arg(said)
-                             : QStringLiteral("devel-su fragt nicht nach dem Passwort. %1").arg(said));
+    return fail(sentPassword ? QCoreApplication::translate("RootMode", "Der Hilfsprozess meldet sich nicht. %1").arg(said)
+                             : QCoreApplication::translate("RootMode", "devel-su fragt nicht nach dem Passwort. %1").arg(said));
 }
 
 RootConnection::RootConnection(int sock, int pty)
@@ -419,7 +422,7 @@ QVariantMap RemoteBackend::call(QVariantMap req, const ArchiveIO::Progress& prog
         QMutexLocker lock(&m_mutex);
         if (m_dead) {
             QVariantMap r;
-            r.insert(QStringLiteral("err"), QStringLiteral("Der Root-Modus ist beendet."));
+            r.insert(QStringLiteral("err"), QCoreApplication::translate("RootMode", "Der Root-Modus ist beendet."));
             return r;
         }
         id = ++m_nextId;
@@ -435,7 +438,7 @@ QVariantMap RemoteBackend::call(QVariantMap req, const ArchiveIO::Progress& prog
         }
         if (m_dead) {
             QVariantMap r;
-            r.insert(QStringLiteral("err"), QStringLiteral("Der Root-Hilfsprozess wurde beendet."));
+            r.insert(QStringLiteral("err"), QCoreApplication::translate("RootMode", "Der Root-Hilfsprozess wurde beendet."));
             return r;
         }
         if (m_progress.contains(id) && progress) {

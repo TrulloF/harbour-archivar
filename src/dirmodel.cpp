@@ -1,4 +1,5 @@
 #include "dirmodel.h"
+#include <QCoreApplication>
 #include "archivesession.h"
 #include "backend.h"
 
@@ -121,18 +122,18 @@ QVariantList DirModel::places() const
         out << m;
     };
     const QString home = QDir::homePath();
-    add(QStringLiteral("Persönlich"), home, QStringLiteral("image://theme/icon-m-home"));
-    add(QStringLiteral("Downloads"), home + QStringLiteral("/Downloads"), QStringLiteral("image://theme/icon-m-downloads"));
-    add(QStringLiteral("Dokumente"), home + QStringLiteral("/Documents"), QStringLiteral("image://theme/icon-m-document"));
-    add(QStringLiteral("Bilder"), home + QStringLiteral("/Pictures"), QStringLiteral("image://theme/icon-m-image"));
+    add(QCoreApplication::translate("DirModel", "Persönlich"), home, QStringLiteral("image://theme/icon-m-home"));
+    add(QCoreApplication::translate("DirModel", "Downloads"), home + QStringLiteral("/Downloads"), QStringLiteral("image://theme/icon-m-downloads"));
+    add(QCoreApplication::translate("DirModel", "Dokumente"), home + QStringLiteral("/Documents"), QStringLiteral("image://theme/icon-m-document"));
+    add(QCoreApplication::translate("DirModel", "Bilder"), home + QStringLiteral("/Pictures"), QStringLiteral("image://theme/icon-m-image"));
     const QString media = QStringLiteral("/run/media/") + QDir::home().dirName();
     const QStringList cards = QDir(media).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
     for (const QString& c : cards)
-        add(cards.size() == 1 ? QStringLiteral("Speicherkarte") : QStringLiteral("Speicherkarte %1").arg(c.left(8)),
+        add(cards.size() == 1 ? QCoreApplication::translate("DirModel", "Speicherkarte") : QCoreApplication::translate("DirModel", "Speicherkarte %1").arg(c.left(8)),
             media + QLatin1Char('/') + c, QStringLiteral("image://theme/icon-m-sd-card"));
-    add(QStringLiteral("Netzlaufwerke (Fernablage)"), home + QStringLiteral("/Remote"), QStringLiteral("image://theme/icon-m-cloud-download"));
-    add(QStringLiteral("Android"), home + QStringLiteral("/android_storage"), QStringLiteral("image://theme/icon-m-android"));
-    add(QStringLiteral("Gerät (/)"), QStringLiteral("/"), QStringLiteral("image://theme/icon-m-device"));
+    add(QCoreApplication::translate("DirModel", "Netzlaufwerke (Fernablage)"), home + QStringLiteral("/Remote"), QStringLiteral("image://theme/icon-m-cloud-download"));
+    add(QCoreApplication::translate("DirModel", "Android"), home + QStringLiteral("/android_storage"), QStringLiteral("image://theme/icon-m-android"));
+    add(QCoreApplication::translate("DirModel", "Gerät (/)"), QStringLiteral("/"), QStringLiteral("image://theme/icon-m-device"));
     return out;
 }
 
@@ -140,7 +141,7 @@ QString DirModel::makeFolder(const QString& name)
 {
     const QString n = name.trimmed();
     if (n.isEmpty() || n.contains(QLatin1Char('/')) || n == QLatin1String(".") || n == QLatin1String(".."))
-        return QStringLiteral("Ungültiger Name");
+        return QCoreApplication::translate("DirModel", "Ungültiger Name");
     const QString err = backend()->mkdir(m_folder == QLatin1String("/") ? QLatin1Char('/') + n : m_folder + QLatin1Char('/') + n);
     if (err.isEmpty())
         refresh();

@@ -111,7 +111,7 @@ Page {
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.Wrap
                 color: Theme.secondaryHighlightColor
-                text: "Dieses Bild kann nicht angezeigt werden"
+                text: qsTr("Dieses Bild kann nicht angezeigt werden")
             }
         }
     }

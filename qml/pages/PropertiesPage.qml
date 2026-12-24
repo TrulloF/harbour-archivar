@@ -18,13 +18,13 @@ Page {
 
             PageHeader {
                 title: page.entryPath ? page.e.name : Archive.name
-                description: page.entryPath ? "Eintrag im Archiv" : "Archiv"
+                description: page.entryPath ? qsTr("Eintrag im Archiv") : qsTr("Archiv")
             }
 
             // ------------------------------------------------ archive
             DetailItem {
                 visible: !page.entryPath
-                label: "Ordner"
+                label: qsTr("Ordner")
                 value: Archive.folderOf(Archive.path)
             }
             DetailItem {
@@ -34,37 +34,37 @@ Page {
             }
             DetailItem {
                 visible: !page.entryPath && Archive.formatDetail !== ""
-                label: "Genauer"
+                label: qsTr("Genauer")
                 value: Archive.formatDetail
             }
             DetailItem {
                 visible: !page.entryPath
-                label: "Inhalt"
-                value: Archive.fileCount + " Dateien, " + Archive.folderCount + " Ordner"
+                label: qsTr("Inhalt")
+                value: qsTr("%1 Dateien, %2 Ordner").arg(Archive.fileCount).arg(Archive.folderCount)
             }
             DetailItem {
                 visible: !page.entryPath
-                label: "Entpackt"
+                label: qsTr("Entpackt")
                 value: app.sizeText(Archive.totalSize)
             }
             DetailItem {
                 visible: !page.entryPath
-                label: "Archivgröße"
+                label: qsTr("Archivgröße")
                 value: app.sizeText(Archive.fileSize)
             }
             DetailItem {
                 visible: !page.entryPath && Archive.totalSize > 0
-                label: "Verhältnis"
+                label: qsTr("Verhältnis")
                 value: Math.round(Archive.fileSize * 100 / Archive.totalSize) + " %"
             }
             DetailItem {
                 visible: !page.entryPath
-                label: "Verschlüsselt"
+                label: qsTr("Verschlüsselt")
                 value: Archive.encrypted ? "ja" : "nein"
             }
             DetailItem {
                 visible: !page.entryPath
-                label: "Änderbar"
+                label: qsTr("Änderbar")
                 value: Archive.writable ? "ja" : "nein"
             }
             Label {
@@ -80,48 +80,48 @@ Page {
             // ------------------------------------------------ entry
             DetailItem {
                 visible: !!page.entryPath
-                label: "Pfad"
+                label: qsTr("Pfad")
                 value: page.entryPath
             }
             DetailItem {
                 visible: !!page.entryPath
-                label: "Art"
-                value: page.e.dir ? "Ordner" : page.e.link ? "Verknüpfung" : "Datei"
+                label: qsTr("Art")
+                value: page.e.dir ? qsTr("Ordner") : page.e.link ? qsTr("Verknüpfung") : qsTr("Datei")
             }
             DetailItem {
                 visible: !!page.entryPath && !page.e.dir
-                label: "Größe"
+                label: qsTr("Größe")
                 value: app.sizeText(page.e.size || 0)
             }
             DetailItem {
                 visible: !!page.entryPath && page.e.dir
-                label: "Inhalt"
-                value: (page.e.count || 0) + " Einträge"
+                label: qsTr("Inhalt")
+                value: qsTr("%1 Einträge").arg(page.e.count || 0)
             }
             DetailItem {
                 visible: !!page.entryPath && !!page.e.mtime
-                label: "Geändert"
+                label: qsTr("Geändert")
                 value: page.e.mtime ? Format.formatDate(page.e.mtime, Formatter.DateFull) + " " + Format.formatDate(page.e.mtime, Formatter.TimeValue) : ""
             }
             DetailItem {
                 visible: !!page.entryPath && !!page.e.mode
-                label: "Rechte"
+                label: qsTr("Rechte")
                 value: page.e.mode || ""
             }
             DetailItem {
                 visible: !!page.entryPath && !!page.e.link
-                label: "Ziel"
+                label: qsTr("Ziel")
                 value: page.e.link || ""
             }
             DetailItem {
                 visible: !!page.entryPath && !page.e.dir
-                label: "Verschlüsselt"
+                label: qsTr("Verschlüsselt")
                 value: page.e.encrypted ? "ja" : "nein"
             }
             DetailItem {
                 visible: !!page.entryPath && !!page.e.implicit
-                label: "Hinweis"
-                value: "Ordner ohne eigenen Eintrag im Archiv"
+                label: qsTr("Hinweis")
+                value: qsTr("Ordner ohne eigenen Eintrag im Archiv")
             }
         }
         VerticalScrollDecorator {}

@@ -1,4 +1,5 @@
 #include "backend.h"
+#include <QCoreApplication>
 #include "fileops.h"
 
 #include <QCollator>
@@ -109,9 +110,9 @@ QString LocalBackend::mkdir(const QString& path)
 {
     const QFileInfo fi(path);
     if (fi.exists())
-        return QStringLiteral("Diesen Namen gibt es hier schon");
+        return QCoreApplication::translate("Backend", "Diesen Namen gibt es hier schon");
     if (!QDir().mkdir(path))
-        return QStringLiteral("Ordner kann hier nicht angelegt werden");
+        return QCoreApplication::translate("Backend", "Ordner kann hier nicht angelegt werden");
     // as root: give it the owner of the folder it is in
     if (::geteuid() == 0) {
         struct stat st;

@@ -55,8 +55,8 @@ ApplicationWindow {
         pageStack.push(Qt.resolvedUrl("pages/PickDialog.qml"), {
             mode: "folder",
             folder: Archive.folderOf(path),
-            title: "„" + lastPart(path) + "“ " + (move ? "verschieben nach" : "kopieren nach"),
-            acceptLabel: move ? "Verschieben" : "Kopieren",
+            title: (move ? qsTr("„%1“ verschieben nach") : qsTr("„%1“ kopieren nach")).arg(lastPart(path)),
+            acceptLabel: move ? qsTr("Verschieben") : qsTr("Kopieren"),
             action: function(folder) { Archive.transferFile(path, folder, move) }
         })
     }
@@ -68,14 +68,14 @@ ApplicationWindow {
         var slot = 0
         for (var i = 0; i < bars.length; ++i) {
             if (path === bars[i].path || path.indexOf(bars[i].path + "/") === 0) {
-                Notices.show("Wird schon gelöscht", Notice.Short, Notice.Bottom)
+                Notices.show(qsTr("Wird schon gelöscht"), Notice.Short, Notice.Bottom)
                 return
             }
             slot = Math.max(slot, bars[i].slot + 1)
         }
         var bar = remorseComponent.createObject(page, { owner: page, path: path, slot: slot })
         remorseBars = remorseBars.concat([bar])
-        bar.execute("Lösche „" + lastPart(path) + "“")
+        bar.execute(qsTr("Lösche „%1“").arg(lastPart(path)))
     }
 
     // The bars move up when one above them is gone, but never under a finger:
@@ -108,7 +108,7 @@ ApplicationWindow {
 
     function openArchive(path) {
         if (!Archive.open(path)) {
-            Notices.show("Bitte warten: " + Archive.busyText, Notice.Short, Notice.Bottom)
+            Notices.show(qsTr("Bitte warten: %1").arg(Archive.busyText), Notice.Short, Notice.Bottom)
             return
         }
         pushWhenIdle(Qt.resolvedUrl("pages/ArchivePage.qml"), { folder: "" })
@@ -165,7 +165,7 @@ ApplicationWindow {
                 if (due)
                     app.deleteFile(path)
                 else if (owner && remorseBars[0] === bar)
-                    Notices.show("Löschen abgebrochen", Notice.Short, Notice.Bottom)
+                    Notices.show(qsTr("Löschen abgebrochen"), Notice.Short, Notice.Bottom)
             }
             onStateChanged: {
                 if (state === "active") {
@@ -206,10 +206,10 @@ ApplicationWindow {
             if (!Archive.busy && deletions.length > 0)
                 deletionTimer.restart()
         }
-        onRootFailed: pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Root-Modus", text: message })
+        onRootFailed: pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: qsTr("Root-Modus"), text: message })
         onRootModeChanged: {
             if (!Archive.rootStarting)
-                Notices.show(Archive.rootMode ? "Root-Modus an" : "Root-Modus aus", Notice.Short, Notice.Bottom)
+                Notices.show(Archive.rootMode ? qsTr("Root-Modus an") : qsTr("Root-Modus aus"), Notice.Short, Notice.Bottom)
         }
         onPasswordRequested: pushWhenIdle(Qt.resolvedUrl("pages/PasswordDialog.qml"), { wrong: wrong })
         onJobFinished: {
@@ -217,11 +217,11 @@ ApplicationWindow {
             if (kind === "list" || kind === "unlock" || kind === "password" || (kind === "root" && ok))
                 return
             if (!ok) {
-                pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Fehler", text: message })
+                pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: qsTr("Fehler"), text: message })
                 return
             }
             if (kind === "note") {
-                pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: "Hinweis", text: message })
+                pushWhenIdle(Qt.resolvedUrl("pages/MessageDialog.qml"), { title: qsTr("Hinweis"), text: message })
                 return
             }
             if (kind === "create") {

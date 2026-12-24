@@ -13,16 +13,16 @@ Dialog {
         spacing: Theme.paddingMedium
 
         DialogHeader {
-            acceptText: "Öffnen"
-            title: "Passwort"
+            acceptText: qsTr("Öffnen")
+            title: qsTr("Passwort")
         }
         Label {
             x: Theme.horizontalPageMargin
             width: parent.width - 2 * x
             wrapMode: Text.Wrap
             color: dialog.wrong ? Theme.errorColor : Theme.highlightColor
-            text: dialog.wrong ? "Das Passwort stimmt nicht. Bitte noch einmal versuchen."
-                               : "„" + Archive.name + "“ ist verschlüsselt."
+            text: dialog.wrong ? qsTr("Das Passwort stimmt nicht. Bitte noch einmal versuchen.")
+                               : qsTr("„%1“ ist verschlüsselt.").arg(Archive.name)
         }
         PasswordField {
             id: field

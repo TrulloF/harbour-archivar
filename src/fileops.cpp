@@ -1,4 +1,5 @@
 #include "fileops.h"
+#include <QCoreApplication>
 
 #include <QDir>
 #include <QFile>
@@ -62,7 +63,7 @@ QString resolved(const QString& path)
 bool scan(const QByteArray& root, const QByteArray& rel, QVector<Item>* out, const Progress& progress, QString* err)
 {
     if (progress && !progress(-1, -1))
-        return fail(err, QStringLiteral("Abgebrochen"));
+        return fail(err, QCoreApplication::translate("FileOps", "Abgebrochen"));
     Item it;
     it.rel = rel;
     const QByteArray p = root + rel;
@@ -73,7 +74,7 @@ bool scan(const QByteArray& root, const QByteArray& rel, QVector<Item>* out, con
         return true;
     DIR* d = ::opendir(p.constData());
     if (!d)
-        return fail(err, QStringLiteral("Ordner %1 kann nicht gelesen werden: %2").arg(show(p), sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "Ordner %1 kann nicht gelesen werden: %2").arg(show(p), sysErr()));
     QVector<QByteArray> names;
     errno = 0;
     while (dirent* e = ::readdir(d)) {
@@ -85,7 +86,7 @@ bool scan(const QByteArray& root, const QByteArray& rel, QVector<Item>* out, con
     ::closedir(d);
     if (readErr != 0) {
         errno = readErr;
-        return fail(err, QStringLiteral("Ordner %1 kann nicht gelesen werden: %2").arg(show(p), sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "Ordner %1 kann nicht gelesen werden: %2").arg(show(p), sysErr()));
     }
     for (const QByteArray& n : names)
         if (!scan(root, rel + '/' + n, out, progress, err))
@@ -113,18 +114,18 @@ bool removeAt(int parentFd, const QByteArray& name, const QByteArray& shown, dev
     if (known) {
         const auto it = known->constFind(qMakePair(quint64(st.st_dev), quint64(st.st_ino)));
         if (it == known->constEnd() || !sameFile(it.value(), st))
-            return fail(err, QStringLiteral("%1 wurde inzwischen geändert").arg(show(shown)));
+            return fail(err, QCoreApplication::translate("FileOps", "%1 wurde inzwischen geändert").arg(show(shown)));
     }
     if (S_ISDIR(st.st_mode)) {
         if (st.st_dev != dev)
-            return fail(err, QStringLiteral("%1 ist ein eingehängtes Laufwerk").arg(show(shown)));
+            return fail(err, QCoreApplication::translate("FileOps", "%1 ist ein eingehängtes Laufwerk").arg(show(shown)));
         const int fd = ::openat(parentFd, name.constData(), O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         struct stat opened;
         if (fd < 0)
             return fail(err, QStringLiteral("%1: %2").arg(show(shown), sysErr()));
         if (::fstat(fd, &opened) != 0 || opened.st_ino != st.st_ino || opened.st_dev != st.st_dev) {
             ::close(fd);
-            return fail(err, QStringLiteral("%1 wurde inzwischen geändert").arg(show(shown)));
+            return fail(err, QCoreApplication::translate("FileOps", "%1 wurde inzwischen geändert").arg(show(shown)));
         }
         DIR* d = ::fdopendir(fd);
         if (!d) {
@@ -146,7 +147,7 @@ bool removeAt(int parentFd, const QByteArray& name, const QByteArray& shown, dev
             return false;
     }
     if (progress && !progress(*removed, total))
-        return fail(err, QStringLiteral("Abgebrochen"));
+        return fail(err, QCoreApplication::translate("FileOps", "Abgebrochen"));
     if (::unlinkat(parentFd, name.constData(), S_ISDIR(st.st_mode) ? AT_REMOVEDIR : 0) != 0)
         return fail(err, QStringLiteral("%1: %2").arg(show(shown), sysErr()));
     ++*removed;
@@ -221,35 +222,35 @@ bool copyFile(const QByteArray& from, const QByteArray& to, const struct stat& s
     const Fd in(::open(from.constData(), O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC));
     struct stat before;
     if (in.fd < 0 || ::fstat(in.fd, &before) != 0)
-        return fail(err, QStringLiteral("%1 kann nicht gelesen werden: %2").arg(show(from), sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "%1 kann nicht gelesen werden: %2").arg(show(from), sysErr()));
     if (!sameFile(st, before))
-        return fail(err, QStringLiteral("%1 wurde während des Kopierens geändert").arg(show(from)));
+        return fail(err, QCoreApplication::translate("FileOps", "%1 wurde während des Kopierens geändert").arg(show(from)));
     Fd out(::open(to.constData(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600));
     if (out.fd < 0)
-        return fail(err, QStringLiteral("%1 kann nicht geschrieben werden: %2").arg(show(to), sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "%1 kann nicht geschrieben werden: %2").arg(show(to), sysErr()));
     QByteArray buf(int(kBlock), Qt::Uninitialized);
     qint64 copied = 0;
     for (;;) {
         const ssize_t n = readFull(in.fd, buf.data(), kBlock);
         if (n < 0)
-            return fail(err, QStringLiteral("%1 kann nicht gelesen werden: %2").arg(show(from), sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "%1 kann nicht gelesen werden: %2").arg(show(from), sysErr()));
         if (n == 0)
             break;
         if (!writeAll(out.fd, buf.constData(), n))
-            return fail(err, QStringLiteral("Schreiben fehlgeschlagen: %1").arg(sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "Schreiben fehlgeschlagen: %1").arg(sysErr()));
         copied += n;
         if (!c.add(n))
-            return fail(err, QStringLiteral("Abgebrochen"));
+            return fail(err, QCoreApplication::translate("FileOps", "Abgebrochen"));
     }
     struct stat after;
     if (::fstat(in.fd, &after) != 0 || !sameFile(before, after) || copied != qint64(st.st_size))
-        return fail(err, QStringLiteral("%1 wurde während des Kopierens geändert").arg(show(from)));
+        return fail(err, QCoreApplication::translate("FileOps", "%1 wurde während des Kopierens geändert").arg(show(from)));
     if (sync && !syncFd(out.fd))
-        return fail(err, QStringLiteral("Schreiben fehlgeschlagen: %1").arg(sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "Schreiben fehlgeschlagen: %1").arg(sysErr()));
     const int fd = out.fd;
     out.fd = -1;
     if (::close(fd) != 0) // network file systems report write errors here
-        return fail(err, QStringLiteral("Schreiben fehlgeschlagen: %1").arg(sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "Schreiben fehlgeschlagen: %1").arg(sysErr()));
     return true;
 }
 
@@ -287,7 +288,7 @@ bool sameContent(const QByteArray& a, const QByteArray& b, Counter& c, QString* 
     const Fd fa(::open(a.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
     const Fd fb(::open(b.constData(), O_RDONLY | O_NOFOLLOW | O_CLOEXEC));
     if (fa.fd < 0 || fb.fd < 0)
-        return fail(err, QStringLiteral("Die Kopie kann nicht geprüft werden: %1").arg(sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "Die Kopie kann nicht geprüft werden: %1").arg(sysErr()));
     // read the copy from the storage, not from memory
     ::posix_fadvise(fb.fd, 0, 0, POSIX_FADV_DONTNEED);
     QByteArray ba(int(kBlock), Qt::Uninitialized), bb(int(kBlock), Qt::Uninitialized);
@@ -295,13 +296,13 @@ bool sameContent(const QByteArray& a, const QByteArray& b, Counter& c, QString* 
         const ssize_t na = readFull(fa.fd, ba.data(), kBlock);
         const ssize_t nb = readFull(fb.fd, bb.data(), kBlock);
         if (na < 0 || nb < 0)
-            return fail(err, QStringLiteral("Die Kopie kann nicht geprüft werden: %1").arg(sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "Die Kopie kann nicht geprüft werden: %1").arg(sysErr()));
         if (na != nb || memcmp(ba.constData(), bb.constData(), size_t(na)) != 0)
-            return fail(err, QStringLiteral("Die Kopie von %1 stimmt nicht mit dem Original überein").arg(show(a)));
+            return fail(err, QCoreApplication::translate("FileOps", "Die Kopie von %1 stimmt nicht mit dem Original überein").arg(show(a)));
         if (na == 0)
             return true;
         if (!c.add(na))
-            return fail(err, QStringLiteral("Abgebrochen"));
+            return fail(err, QCoreApplication::translate("FileOps", "Abgebrochen"));
     }
 }
 
@@ -362,12 +363,12 @@ QString blocked(const QString& path)
 {
     const QString p = resolved(path);
     if (p.isEmpty() || p.count(QLatin1Char('/')) < 2)
-        return QStringLiteral("Systemordner können nicht verschoben oder gelöscht werden.");
+        return QCoreApplication::translate("FileOps", "Systemordner können nicht verschoben oder gelöscht werden.");
     if (p.startsWith(QLatin1String("/home/")) && p.count(QLatin1Char('/')) == 2)
-        return QStringLiteral("Der persönliche Ordner kann nicht verschoben oder gelöscht werden.");
+        return QCoreApplication::translate("FileOps", "Der persönliche Ordner kann nicht verschoben oder gelöscht werden.");
     QFile f(QStringLiteral("/proc/self/mountinfo"));
     if (!f.open(QIODevice::ReadOnly))
-        return QStringLiteral("Die eingehängten Laufwerke können nicht geprüft werden.");
+        return QCoreApplication::translate("FileOps", "Die eingehängten Laufwerke können nicht geprüft werden.");
     const QByteArray own = QFile::encodeName(p);
     for (const QByteArray& line : f.readAll().split('\n')) {
         const QByteArray raw = line.split(' ').value(4);
@@ -381,7 +382,7 @@ QString blocked(const QString& path)
             }
         }
         if (mount == own || mount.startsWith(own + '/'))
-            return QStringLiteral("Hier ist ein Laufwerk eingehängt (%1). Es muss zuerst getrennt werden.").arg(show(mount));
+            return QCoreApplication::translate("FileOps", "Hier ist ein Laufwerk eingehängt (%1). Es muss zuerst getrennt werden.").arg(show(mount));
     }
     return QString();
 }
@@ -394,17 +395,17 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
     const QByteArray toBytes = QFile::encodeName(to);
     struct stat st, destSt;
     if (from.isEmpty() || ::lstat(root.constData(), &st) != 0)
-        return fail(err, QStringLiteral("%1 gibt es nicht mehr.").arg(src));
+        return fail(err, QCoreApplication::translate("FileOps", "%1 gibt es nicht mehr.").arg(src));
     if (to.isEmpty() || ::stat(toBytes.constData(), &destSt) != 0 || !S_ISDIR(destSt.st_mode))
-        return fail(err, QStringLiteral("Den Zielordner %1 gibt es nicht.").arg(destDir));
+        return fail(err, QCoreApplication::translate("FileOps", "Den Zielordner %1 gibt es nicht.").arg(destDir));
     const bool dir = S_ISDIR(st.st_mode);
     const QString name = QFileInfo(from).fileName();
     QString placed;
     if (dir && (to == from || to.startsWith(from + QLatin1Char('/'))))
-        return fail(err, QStringLiteral("Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden."));
+        return fail(err, QCoreApplication::translate("FileOps", "Ein Ordner kann nicht in sich selbst kopiert oder verschoben werden."));
     if (move) {
         if (QFileInfo(from).absolutePath() == to)
-            return fail(err, QStringLiteral("„%1“ liegt schon in diesem Ordner.").arg(name));
+            return fail(err, QCoreApplication::translate("FileOps", "„%1“ liegt schon in diesem Ordner.").arg(name));
         const QString why = blocked(from);
         if (!why.isEmpty())
             return fail(err, why);
@@ -417,10 +418,10 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
         }
         if (error != EXDEV) {
             errno = error;
-            return fail(err, QStringLiteral("„%1“ kann nicht verschoben werden: %2").arg(name, sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "„%1“ kann nicht verschoben werden: %2").arg(name, sysErr()));
         }
         if (::access(QFile::encodeName(QFileInfo(from).absolutePath()).constData(), W_OK) != 0)
-            return fail(err, QStringLiteral("„%1“ kann nicht verschoben werden, weil das Original nicht gelöscht werden darf.").arg(name));
+            return fail(err, QCoreApplication::translate("FileOps", "„%1“ kann nicht verschoben werden, weil das Original nicht gelöscht werden darf.").arg(name));
     }
 
     QVector<Item> items;
@@ -431,17 +432,17 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
         if (S_ISREG(it.st.st_mode))
             bytes += it.st.st_size;
         else if (!S_ISDIR(it.st.st_mode) && !S_ISLNK(it.st.st_mode))
-            return fail(err, QStringLiteral("%1 ist keine gewöhnliche Datei und kann nicht kopiert werden.").arg(show(root + it.rel)));
+            return fail(err, QCoreApplication::translate("FileOps", "%1 ist keine gewöhnliche Datei und kann nicht kopiert werden.").arg(show(root + it.rel)));
     }
     struct statvfs vfs;
     if (::statvfs(toBytes.constData(), &vfs) == 0 && vfs.f_blocks > 0
         && quint64(bytes) > quint64(vfs.f_bavail) * quint64(vfs.f_frsize))
-        return fail(err, QStringLiteral("Am Ziel ist nicht genug Platz."));
+        return fail(err, QCoreApplication::translate("FileOps", "Am Ziel ist nicht genug Platz."));
 
     // everything goes into a temporary folder in the destination first
     QByteArray tmp = (toBytes == "/" ? QByteArray() : toBytes) + "/.archivar-XXXXXX";
     if (!::mkdtemp(tmp.data()))
-        return fail(err, QStringLiteral("In den Ordner %1 kann nicht geschrieben werden: %2").arg(to, sysErr()));
+        return fail(err, QCoreApplication::translate("FileOps", "In den Ordner %1 kann nicht geschrieben werden: %2").arg(to, sysErr()));
     const QByteArray copy = tmp + "/copy";
     Counter c { progress, 0, qMax<qint64>(1, move ? 2 * bytes : bytes) };
     auto work = [&]() -> bool {
@@ -449,11 +450,11 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
             const QByteArray a = root + it.rel, b = copy + it.rel;
             if (S_ISDIR(it.st.st_mode)) {
                 if (::mkdir(b.constData(), 0700) != 0)
-                    return fail(err, QStringLiteral("Ordner kann nicht angelegt werden: %1").arg(sysErr()));
+                    return fail(err, QCoreApplication::translate("FileOps", "Ordner kann nicht angelegt werden: %1").arg(sysErr()));
             } else if (S_ISLNK(it.st.st_mode)) {
                 const QByteArray l = linkTarget(a);
                 if (l.isEmpty() || ::symlink(l.constData(), b.constData()) != 0)
-                    return fail(err, QStringLiteral("Die Verknüpfung %1 kann am Ziel nicht angelegt werden: %2").arg(show(a), sysErr()));
+                    return fail(err, QCoreApplication::translate("FileOps", "Die Verknüpfung %1 kann am Ziel nicht angelegt werden: %2").arg(show(a), sysErr()));
             } else if (!copyFile(a, b, it.st, move, c, err)) {
                 return false;
             }
@@ -464,7 +465,7 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
                 if (S_ISREG(it.st.st_mode) && !sameContent(a, b, c, err))
                     return false;
                 if (S_ISLNK(it.st.st_mode) && linkTarget(a) != linkTarget(b))
-                    return fail(err, QStringLiteral("Die Kopie von %1 stimmt nicht mit dem Original überein").arg(show(a)));
+                    return fail(err, QCoreApplication::translate("FileOps", "Die Kopie von %1 stimmt nicht mit dem Original überein").arg(show(a)));
             }
         }
         // contents first: a folder may become read-only, and its date changes
@@ -473,11 +474,11 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
             applyMeta(copy + items.at(i).rel, items.at(i).st, move, destSt);
         const Fd d(::open(toBytes.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
         if (d.fd < 0 || (::syncfs(d.fd) != 0 && errno != EINVAL && errno != ENOSYS && errno != EOPNOTSUPP))
-            return fail(err, QStringLiteral("Schreiben fehlgeschlagen: %1").arg(sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "Schreiben fehlgeschlagen: %1").arg(sysErr()));
         int error = 0;
         if (!place(copy, to, name, dir, &placed, &error)) {
             errno = error;
-            return fail(err, QStringLiteral("Die Kopie kann nicht an ihren Platz gebracht werden: %1").arg(sysErr()));
+            return fail(err, QCoreApplication::translate("FileOps", "Die Kopie kann nicht an ihren Platz gebracht werden: %1").arg(sysErr()));
         }
         if (dir)
             applyMeta(QFile::encodeName(placed), st, move, destSt);
@@ -501,7 +502,7 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
     {
         const Fd d(::open(toBytes.constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
         if (d.fd < 0 || !syncFd(d.fd))
-            return fail(err, QStringLiteral("„%1“ wurde kopiert, aber das Ziel meldet einen Fehler. Das Original bleibt erhalten.").arg(name));
+            return fail(err, QCoreApplication::translate("FileOps", "„%1“ wurde kopiert, aber das Ziel meldet einen Fehler. Das Original bleibt erhalten.").arg(name));
     }
     Known known;
     for (const Item& it : items)
@@ -509,7 +510,7 @@ bool transfer(const QString& src, const QString& destDir, bool move, const Progr
     QString why;
     n = 0;
     if (!removeTree(root, &known, &n, items.size(), nullptr, &why))
-        return fail(err, QStringLiteral("„%1“ wurde vollständig kopiert, aber das Original konnte nicht ganz gelöscht werden: %2").arg(name, why));
+        return fail(err, QCoreApplication::translate("FileOps", "„%1“ wurde vollständig kopiert, aber das Original konnte nicht ganz gelöscht werden: %2").arg(name, why));
     return true;
 }
 
@@ -528,7 +529,7 @@ bool remove(const QString& path, const Progress& progress, QString* err)
     if (removeTree(root, nullptr, &removed, items.size(), progress, &e))
         return true;
     if (removed > 0)
-        e += QStringLiteral(" (%1 von %2 Einträgen sind schon gelöscht)").arg(removed).arg(items.size());
+        e += QCoreApplication::translate("FileOps", " (%1 von %2 Einträgen sind schon gelöscht)").arg(removed).arg(items.size());
     return fail(err, e);
 }
 

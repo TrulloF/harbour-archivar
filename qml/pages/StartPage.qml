@@ -40,7 +40,7 @@ Page {
         header: Column {
             width: parent.width
             PageHeader { title: "Archivar" }
-            SectionHeader { text: "Archiv öffnen aus" }
+            SectionHeader { text: qsTr("Archiv öffnen aus") }
             Repeater {
                 model: page.places
                 BackgroundItem {
@@ -70,7 +70,7 @@ Page {
                 }
             }
             SectionHeader {
-                text: "Zuletzt geöffnet"
+                text: qsTr("Zuletzt geöffnet")
                 visible: list.count > 0
             }
         }
@@ -78,25 +78,25 @@ Page {
         PullDownMenu {
             busy: Archive.rootStarting
             MenuItem {
-                text: "Über Archivar"
+                text: qsTr("Über Archivar")
                 onClicked: pageStack.push(Qt.resolvedUrl("AboutPage.qml"))
             }
             MenuItem {
                 visible: !Archive.rootMode && !Archive.rootStarting && !Archive.busy
-                text: "Root-Modus starten"
+                text: qsTr("Root-Modus starten")
                 onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
             }
             MenuItem {
                 visible: Archive.rootMode && !Archive.busy
-                text: "Root-Modus beenden"
+                text: qsTr("Root-Modus beenden")
                 onClicked: Archive.stopRoot()
             }
             MenuItem {
-                text: "Neues Archiv erstellen"
+                text: qsTr("Neues Archiv erstellen")
                 onClicked: pageStack.push(Qt.resolvedUrl("PickDialog.qml"), {
                     mode: "files",
-                    acceptLabel: "Weiter",
-                    title: "Was soll ins Archiv?",
+                    acceptLabel: qsTr("Weiter"),
+                    title: qsTr("Was soll ins Archiv?"),
                     action: function(paths) {
                         app.pushWhenIdle(Qt.resolvedUrl("CreateDialog.qml"), { sources: paths })
                     }
@@ -111,24 +111,24 @@ Page {
                 ContextMenu {
                     MenuItem {
                         visible: modelData.exists
-                        text: "Kopieren"
+                        text: qsTr("Kopieren")
                         enabled: !Archive.busy
                         onClicked: app.transferDialog(modelData.path, false)
                     }
                     MenuItem {
                         visible: modelData.exists
-                        text: "Verschieben"
+                        text: qsTr("Verschieben")
                         enabled: !Archive.busy
                         onClicked: app.transferDialog(modelData.path, true)
                     }
                     MenuItem {
                         visible: modelData.exists
-                        text: "Löschen"
+                        text: qsTr("Löschen")
                         enabled: !Archive.busy
                         onClicked: app.remorseDelete(page, modelData.path)
                     }
                     MenuItem {
-                        text: "Aus der Liste entfernen"
+                        text: qsTr("Aus der Liste entfernen")
                         onClicked: Archive.forgetRecent(modelData.path)
                     }
                 }
@@ -138,8 +138,8 @@ Page {
                     app.openArchive(modelData.path)
                     return
                 }
-                Notices.show(modelData.exists ? "Die Datei gibt es nicht mehr"
-                                              : "Die Datei ist derzeit nicht erreichbar", Notice.Short, Notice.Bottom)
+                Notices.show(modelData.exists ? qsTr("Die Datei gibt es nicht mehr")
+                                              : qsTr("Die Datei ist derzeit nicht erreichbar"), Notice.Short, Notice.Bottom)
                 page.recent = Archive.recent() // last: this deletes the item
             }
 
@@ -168,7 +168,7 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: (modelData.exists ? app.sizeText(modelData.size) + " · " : "derzeit nicht erreichbar · ") + modelData.folder
+                    text: (modelData.exists ? app.sizeText(modelData.size) + " · " : qsTr("derzeit nicht erreichbar · ")) + modelData.folder
                     font.pixelSize: Theme.fontSizeExtraSmall
                     truncationMode: TruncationMode.Fade
                     color: item.highlighted ? Theme.secondaryHighlightColor : Theme.secondaryColor

@@ -7,7 +7,7 @@ Dialog {
     id: dialog
     property string mode: "files"
     property string title
-    property string acceptLabel: "Auswählen"
+    property string acceptLabel: qsTr("Auswählen")
     property alias folder: dirModel.folder
     property var action
 
@@ -70,7 +70,7 @@ Dialog {
                     }
                     return best
                 }
-                label: "Ort"
+                label: qsTr("Ort")
                 value: place >= 0 ? places[place].name : ""
                 automaticSelection: false
                 currentIndex: -1
@@ -96,7 +96,7 @@ Dialog {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: dialog.mode === "files"
-                text: "Antippen wählt eine Datei. Einen ganzen Ordner wählt ein Tipp auf sein Symbol."
+                text: qsTr("Antippen wählt eine Datei. Einen ganzen Ordner wählt ein Tipp auf sein Symbol.")
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.secondaryColor
@@ -105,7 +105,7 @@ Dialog {
                 x: Theme.horizontalPageMargin
                 width: parent.width - 2 * x
                 visible: dialog.mode === "folder" && !dirModel.writable
-                text: "In diesen Ordner kann nicht geschrieben werden"
+                text: qsTr("In diesen Ordner kann nicht geschrieben werden")
                 font.pixelSize: Theme.fontSizeExtraSmall
                 color: Theme.errorColor
             }
@@ -125,7 +125,7 @@ Dialog {
                         leftMargin: Theme.paddingMedium
                         verticalCenter: parent.verticalCenter
                     }
-                    text: "Übergeordneter Ordner"
+                    text: qsTr("Übergeordneter Ordner")
                     color: parent.highlighted ? Theme.highlightColor : Theme.primaryColor
                 }
             }
@@ -134,12 +134,12 @@ Dialog {
         PullDownMenu {
             MenuItem {
                 visible: dialog.mode === "folder" && dirModel.writable
-                text: "Neuer Ordner"
+                text: qsTr("Neuer Ordner")
                 onClicked: pageStack.push(newFolderDialog)
             }
             MenuItem {
                 visible: dialog.mode === "files" && dialog.selectedCount > 0
-                text: "Auswahl aufheben"
+                text: qsTr("Auswahl aufheben")
                 onClicked: {
                     dialog.selected = {}
                     dialog.selectedCount = 0
@@ -147,7 +147,7 @@ Dialog {
                 }
             }
             MenuItem {
-                text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
+                text: dirModel.showHidden ? qsTr("Versteckte Dateien ausblenden") : qsTr("Versteckte Dateien zeigen")
                 onClicked: dirModel.showHidden = !dirModel.showHidden
             }
         }
@@ -168,7 +168,7 @@ Dialog {
                 id: folderMenu
                 ContextMenu {
                     MenuItem {
-                        text: dialog.selected[model.path] ? "Ordner abwählen" : "Ganzen Ordner wählen"
+                        text: dialog.selected[model.path] ? qsTr("Ordner abwählen") : qsTr("Ganzen Ordner wählen")
                         onClicked: dialog.toggle(model.path)
                     }
                 }
@@ -177,10 +177,10 @@ Dialog {
 
         ViewPlaceholder {
             enabled: list.count === 0
-            text: !dirModel.readable ? "Kein Zugriff auf diesen Ordner"
-                  : dialog.mode === "folder" ? (dirModel.onlyHidden ? "Nur versteckte Unterordner" : "Keine Unterordner")
-                  : (dirModel.onlyHidden ? "Nur versteckte Dateien" : "Leerer Ordner")
-            hintText: dirModel.onlyHidden ? "Im Menü „Versteckte Dateien zeigen“ wählen" : ""
+            text: !dirModel.readable ? qsTr("Kein Zugriff auf diesen Ordner")
+                  : dialog.mode === "folder" ? (dirModel.onlyHidden ? qsTr("Nur versteckte Unterordner") : qsTr("Keine Unterordner"))
+                  : (dirModel.onlyHidden ? qsTr("Nur versteckte Dateien") : qsTr("Leerer Ordner"))
+            hintText: dirModel.onlyHidden ? qsTr("Im Menü „Versteckte Dateien zeigen“ wählen") : ""
         }
         VerticalScrollDecorator {}
     }
@@ -194,12 +194,12 @@ Dialog {
             canAccept: nameField.text.trim().length > 0
             Column {
                 width: parent.width
-                DialogHeader { acceptText: "Anlegen"; title: "Neuer Ordner" }
+                DialogHeader { acceptText: qsTr("Anlegen"); title: qsTr("Neuer Ordner") }
                 TextField {
                     id: nameField
                     width: parent.width
-                    label: nf.problem || "Name"
-                    placeholderText: "Name"
+                    label: nf.problem || qsTr("Name")
+                    placeholderText: qsTr("Name")
                     errorHighlight: nf.problem !== ""
                     focus: true
                     onTextChanged: nf.problem = ""

@@ -11,7 +11,7 @@ Label {
     y: Theme.paddingSmall + (view && view.headerItem ? view.headerItem.y - view.contentY : 0)
     z: 100
     visible: Archive.rootMode || Archive.rootStarting
-    text: Archive.rootStarting ? "Root …" : "Root"
+    text: Archive.rootStarting ? qsTr("Root …") : "Root"
     font.pixelSize: Theme.fontSizeExtraSmall
     color: Archive.rootStarting ? Theme.secondaryHighlightColor : Theme.errorColor
 }

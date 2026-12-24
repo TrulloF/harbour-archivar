@@ -24,6 +24,7 @@ class ArchiveSession : public QObject
     Q_PROPERTY(QString formatDetail READ formatDetail NOTIFY openedChanged)
     Q_PROPERTY(bool writable READ writable NOTIFY openedChanged)
     Q_PROPERTY(QString readOnlyReason READ readOnlyReason NOTIFY openedChanged)
+    Q_PROPERTY(bool rootWouldHelp READ rootWouldHelp NOTIFY openedChanged)
     Q_PROPERTY(bool encrypted READ encrypted NOTIFY openedChanged)
     Q_PROPERTY(bool fastAccess READ fastAccess NOTIFY openedChanged)
     Q_PROPERTY(int fileCount READ fileCount NOTIFY openedChanged)
@@ -34,6 +35,7 @@ class ArchiveSession : public QObject
     Q_PROPERTY(bool loading READ loading NOTIFY busyChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(QString busyText READ busyText NOTIFY busyChanged)
+    Q_PROPERTY(QString busyJob READ busyJob NOTIFY busyChanged)
     Q_PROPERTY(bool cancellable READ cancellable NOTIFY busyChanged)
     Q_PROPERTY(bool fileJob READ fileJob NOTIFY busyChanged)
     Q_PROPERTY(double progress READ progress NOTIFY progressChanged)
@@ -65,6 +67,8 @@ public:
     bool loading() const { return m_busy && m_job == QLatin1String("list"); }
     bool busy() const { return m_busy; }
     QString busyText() const { return m_busyText; }
+    QString busyJob() const { return m_busy ? m_job : QString(); }
+    bool rootWouldHelp() const { return m_rootWouldHelp; }
     bool cancellable() const { return m_busy && m_job != QLatin1String("list") && m_job != QLatin1String("text")
                                             && m_job != QLatin1String("unlock"); }
     // copying, moving or deleting in the file browser, not in an archive
@@ -183,6 +187,7 @@ private:
     qint64 m_fileSize = 0;
     int m_revision = 0;
     QString m_readOnlyReason;
+    bool m_rootWouldHelp = false;
     bool m_rootStarting = false;
 
     QStringList m_secretDirs; // decrypted files given to other apps, removed at exit

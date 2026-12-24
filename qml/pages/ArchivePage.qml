@@ -77,12 +77,12 @@ Page {
     }
 
     function confirmDelete(paths) {
-        var what = paths.length === 1 ? "„" + app.lastPart(paths[0]) + "“" : paths.length + " Einträge"
+        var one = paths.length === 1
         pageStack.push(Qt.resolvedUrl("ConfirmDialog.qml"), {
-            title: what + " aus dem Archiv löschen?",
-            text: "Ordner werden mit ihrem ganzen Inhalt gelöscht. Das Archiv wird dazu neu geschrieben; "
-                  + "das Original bleibt unverändert, bis die neue Fassung geprüft ist.",
-            acceptText: "Löschen",
+            title: one ? qsTr("„%1“ aus dem Archiv löschen?").arg(app.lastPart(paths[0]))
+                       : qsTr("%1 Einträge aus dem Archiv löschen?").arg(paths.length),
+            text: qsTr("Ordner werden mit ihrem ganzen Inhalt gelöscht. Das Archiv wird dazu neu geschrieben; das Original bleibt unverändert, bis die neue Fassung geprüft ist."),
+            acceptText: qsTr("Löschen"),
             action: function() { Archive.remove(paths); page.endSelection() }
         })
     }
@@ -90,15 +90,15 @@ Page {
     function addFiles() {
         pageStack.push(Qt.resolvedUrl("PickDialog.qml"), {
             mode: "files",
-            title: "Hinzufügen nach „" + (folder || Archive.name) + "“",
-            acceptLabel: "Hinzufügen",
+            title: qsTr("Hinzufügen nach „%1“").arg(folder || Archive.name),
+            acceptLabel: qsTr("Hinzufügen"),
             action: function(paths) {
                 var n = Archive.addConflicts(paths, page.folder)
                 if (n > 0) {
                     app.pushWhenIdle(Qt.resolvedUrl("ConfirmDialog.qml"), {
-                        title: n === 1 ? "1 Eintrag wird ersetzt" : n + " Einträge werden ersetzt",
-                        text: "Im Archiv gibt es schon Einträge mit diesen Namen. Sie werden durch die gewählten Dateien ersetzt.",
-                        acceptText: "Ersetzen",
+                        title: n === 1 ? qsTr("1 Eintrag wird ersetzt") : qsTr("%1 Einträge werden ersetzt").arg(n),
+                        text: qsTr("Im Archiv gibt es schon Einträge mit diesen Namen. Sie werden durch die gewählten Dateien ersetzt."),
+                        acceptText: qsTr("Ersetzen"),
                         action: function() { Archive.addFiles(paths, page.folder) }
                     })
                 } else {
@@ -130,10 +130,10 @@ Page {
         model: page.items
 
         header: PageHeader {
-            title: page.folder ? app.lastPart(page.folder) : (Archive.name || "Archiv")
-            description: page.selecting ? (page.selectedCount + " ausgewählt")
+            title: page.folder ? app.lastPart(page.folder) : (Archive.name || qsTr("Archiv"))
+            description: page.selecting ? qsTr("%1 ausgewählt").arg(page.selectedCount)
                          : page.folder ? Archive.name + "/" + page.folder
-                         : Archive.isOpen ? Archive.formatName + " · " + Archive.fileCount + " Dateien · " + app.sizeText(Archive.totalSize)
+                         : Archive.isOpen ? Archive.formatName + " · " + qsTr("%1 Dateien").arg(Archive.fileCount) + " · " + app.sizeText(Archive.totalSize)
                          : ""
         }
 
@@ -141,30 +141,30 @@ Page {
             busy: Archive.busy
             visible: Archive.isOpen
             MenuItem {
-                visible: Archive.isOpen && !Archive.writable && !Archive.rootMode && Archive.readOnlyReason.indexOf("Root-Modus") >= 0
-                text: "Im Root-Modus bearbeiten"
+                visible: Archive.isOpen && !Archive.writable && !Archive.rootMode && Archive.rootWouldHelp
+                text: qsTr("Im Root-Modus bearbeiten")
                 onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
             }
             MenuItem {
-                text: "Eigenschaften"
+                text: qsTr("Eigenschaften")
                 onClicked: pageStack.push(Qt.resolvedUrl("PropertiesPage.qml"))
             }
             MenuItem {
                 visible: Archive.writable
-                text: "Neuer Ordner"
+                text: qsTr("Neuer Ordner")
                 onClicked: pageStack.push(Qt.resolvedUrl("NameDialog.qml"), {
-                    title: "Neuer Ordner", acceptText: "Anlegen", folder: page.folder,
+                    title: qsTr("Neuer Ordner"), acceptText: qsTr("Anlegen"), folder: page.folder,
                     action: function(name) { Archive.makeFolder(page.folder, name) }
                 })
             }
             MenuItem {
                 visible: Archive.writable
-                text: "Dateien hinzufügen"
+                text: qsTr("Dateien hinzufügen")
                 onClicked: page.addFiles()
             }
             MenuItem {
                 visible: list.count > 0 && !page.selecting
-                text: page.folder ? "Diesen Ordner entpacken" : "Alles entpacken"
+                text: page.folder ? qsTr("Diesen Ordner entpacken") : qsTr("Alles entpacken")
                 onClicked: page.extractDialog(page.folder ? [page.folder] : [])
             }
         }
@@ -238,7 +238,7 @@ Page {
                 }
                 Label {
                     width: parent.width
-                    text: item.e.dir ? (item.e.count === 1 ? "1 Eintrag" : item.e.count + " Einträge")
+                    text: item.e.dir ? (item.e.count === 1 ? qsTr("1 Eintrag") : qsTr("%1 Einträge").arg(item.e.count))
                                      : app.sizeText(item.e.size)
                                        + (item.e.mtime ? " · " + Format.formatDate(item.e.mtime, Formatter.DateMedium) : "")
                                        + (item.e.link ? " → " + item.e.link : "")
@@ -253,43 +253,43 @@ Page {
                 ContextMenu {
                     MenuItem {
                         visible: !item.e.dir
-                        text: item.e.kind === "image" || item.e.kind === "text" ? "Vorschau" : "Mit App öffnen"
+                        text: item.e.kind === "image" || item.e.kind === "text" ? qsTr("Vorschau") : qsTr("Mit App öffnen")
                         onClicked: page.preview(item.e)
                     }
                     MenuItem {
                         visible: !item.e.dir && item.e.kind !== "text" && item.e.kind !== "image"
-                        text: "Als Text anzeigen"
+                        text: qsTr("Als Text anzeigen")
                         onClicked: pageStack.push(Qt.resolvedUrl("TextPage.qml"), { path: item.e.path })
                     }
                     MenuItem {
                         visible: !item.e.dir && (item.e.kind === "text" || item.e.kind === "image")
-                        text: "Mit App öffnen"
+                        text: qsTr("Mit App öffnen")
                         onClicked: Archive.openExternally(item.e.path)
                     }
                     MenuItem {
-                        text: "Auswählen"
+                        text: qsTr("Auswählen")
                         onClicked: page.toggleByIcon(item.e.path)
                     }
                     MenuItem {
-                        text: "Entpacken …"
+                        text: qsTr("Entpacken …")
                         onClicked: page.extractDialog([item.e.path])
                     }
                     MenuItem {
                         visible: Archive.writable
-                        text: "Umbenennen"
+                        text: qsTr("Umbenennen")
                         onClicked: pageStack.push(Qt.resolvedUrl("NameDialog.qml"), {
-                            title: "Umbenennen", acceptText: "Umbenennen", folder: page.folder,
+                            title: qsTr("Umbenennen"), acceptText: qsTr("Umbenennen"), folder: page.folder,
                             initial: item.e.name, except: item.e.path,
                             action: function(name) { Archive.rename(item.e.path, name) }
                         })
                     }
                     MenuItem {
                         visible: Archive.writable
-                        text: "Löschen"
+                        text: qsTr("Löschen")
                         onClicked: page.confirmDelete([item.e.path])
                     }
                     MenuItem {
-                        text: "Eigenschaften"
+                        text: qsTr("Eigenschaften")
                         onClicked: pageStack.push(Qt.resolvedUrl("PropertiesPage.qml"), { entryPath: item.e.path })
                     }
                 }
@@ -298,17 +298,17 @@ Page {
 
         ViewPlaceholder {
             enabled: !Archive.loading && list.count === 0
-            text: !Archive.isOpen ? (Archive.error || "Das Archiv ist nicht geöffnet")
-                  : page.folder && !Archive.exists(page.folder) ? "Diesen Ordner gibt es nicht mehr"
-                  : "Leerer Ordner"
-            hintText: !Archive.isOpen && Archive.error ? "Zurück wischen, um eine andere Datei zu wählen" : ""
+            text: !Archive.isOpen ? (Archive.error || qsTr("Das Archiv ist nicht geöffnet"))
+                  : page.folder && !Archive.exists(page.folder) ? qsTr("Diesen Ordner gibt es nicht mehr")
+                  : qsTr("Leerer Ordner")
+            hintText: !Archive.isOpen && Archive.error ? qsTr("Zurück wischen, um eine andere Datei zu wählen") : ""
         }
         VerticalScrollDecorator {}
     }
 
     BusyLabel {
         running: Archive.loading
-        text: "Lese Archiv …"
+        text: qsTr("Lese Archiv …")
     }
 
     RootLabel { view: list }

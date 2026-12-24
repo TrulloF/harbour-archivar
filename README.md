@@ -10,7 +10,7 @@ An archive manager for Sailfish OS (`harbour-archivar`).
 
 Safety first: a changed archive is written to a temporary file, read back completely and only then put in place of the original. Extraction never overwrites unless asked, and refuses paths that leave the target folder.
 
-The user interface is German only. The app runs unsandboxed so it can open archives anywhere (home, memory card, network mounts).
+The user interface is in German and English (English for every system language other than German). The app runs unsandboxed so it can open archives anywhere (home, memory card, network mounts).
 
 ## Build
 

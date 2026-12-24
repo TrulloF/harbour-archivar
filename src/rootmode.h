@@ -46,7 +46,7 @@ private:
     QHash<int, std::shared_ptr<std::atomic<bool>>> m_cancel;
 };
 
-int runRootHelper(int fd);
+int runRootHelper(int fd, const QString& locale);
 
 // ---------------------------------------------------------------- app side
 

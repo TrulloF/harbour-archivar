@@ -15,7 +15,7 @@ Page {
             width: parent.width
             spacing: Theme.paddingLarge
 
-            PageHeader { title: "Über Archivar" }
+            PageHeader { title: qsTr("Über Archivar") }
 
             Image {
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -36,7 +36,7 @@ Page {
                 width: parent.width - 2 * x
                 wrapMode: Text.Wrap
                 color: Theme.highlightColor
-                text: "Zeigt, entpackt, ändert und erstellt Archive (ZIP, 7z, tar, tar.gz, tar.xz, tar.bz2, tar.zst). RAR und ISO lassen sich nur lesen. Bilder und Texte im Archiv gibt es als Vorschau."
+                text: qsTr("Zeigt, entpackt, ändert und erstellt Archive (ZIP, 7z, tar, tar.gz, tar.xz, tar.bz2, tar.zst). RAR und ISO lassen sich nur lesen. Bilder und Texte im Archiv gibt es als Vorschau.")
             }
 
             Label {
@@ -45,7 +45,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryHighlightColor
-                text: "Tipp: Ein Tipp auf das Symbol eines Eintrags im Archiv wählt ihn aus, langes Drücken zeigt alle Aktionen."
+                text: qsTr("Tipp: Ein Tipp auf das Symbol eines Eintrags im Archiv wählt ihn aus, langes Drücken zeigt alle Aktionen.")
             }
 
             Label {
@@ -54,7 +54,7 @@ Page {
                 wrapMode: Text.Wrap
                 font.pixelSize: Theme.fontSizeSmall
                 color: Theme.secondaryColor
-                text: "Lizenz: MIT\nBenutzt " + libarchiveVersion + " (BSD-Lizenz)."
+                text: qsTr("Lizenz: MIT\nBenutzt %1 (BSD-Lizenz).").arg(libarchiveVersion)
             }
         }
 

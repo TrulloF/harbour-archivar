@@ -21,6 +21,7 @@
 #include "archivesession.h"
 #include "dirmodel.h"
 #include "rootmode.h"
+#include "translation.h"
 #include "locale.h"
 
 #include <archive.h>
@@ -67,12 +68,14 @@ Q_DECL_EXPORT int main(int argc, char* argv[])
 
     // root helper, started by the app through devel-su: no window, talks
     // only over the inherited socket (fd 3)
-    if (argc == 3 && qstrcmp(argv[1], "--root-helper") == 0)
-        return runRootHelper(atoi(argv[2]));
+    // argv[3]: the app's language, so the helper's messages match it
+    if ((argc == 3 || argc == 4) && qstrcmp(argv[1], "--root-helper") == 0)
+        return runRootHelper(atoi(argv[2]), argc == 4 ? QString::fromLatin1(argv[3]) : QString());
 
     QScopedPointer<QGuiApplication> app(SailfishApp::application(argc, argv));
     app->setOrganizationName(QStringLiteral("io.github.trullof"));
     app->setApplicationName(QStringLiteral("harbour-archivar"));
+    installTranslation(app.data());
     migrateFolders();
 
     // an archive given on the command line (opened from a file manager)

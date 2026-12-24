@@ -27,7 +27,7 @@ Page {
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: Archive.busyText || "Bitte warten …"
+            text: Archive.busyText || qsTr("Bitte warten …")
             color: Theme.highlightColor
             font.pixelSize: Theme.fontSizeLarge
             wrapMode: Text.Wrap
@@ -42,15 +42,15 @@ Page {
         }
         Button {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "Abbrechen"
+            text: qsTr("Abbrechen")
             enabled: Archive.cancellable
             onClicked: Archive.cancel()
         }
         Label {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: "Beim Ändern bleibt das Original unverändert, bis die neue Fassung vollständig geprüft ist."
-            visible: !Archive.fileJob && Archive.busyText.indexOf("Entpacke") !== 0 && Archive.busyText.indexOf("Bereite") !== 0
+            text: qsTr("Beim Ändern bleibt das Original unverändert, bis die neue Fassung vollständig geprüft ist.")
+            visible: !Archive.fileJob && Archive.busyJob !== "extract" && Archive.busyJob !== "open"
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
             color: Theme.secondaryColor

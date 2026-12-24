@@ -50,11 +50,11 @@ Page {
 
         PullDownMenu {
             MenuItem {
-                text: page.wrap ? "Zeilenumbruch aus" : "Zeilenumbruch an"
+                text: page.wrap ? qsTr("Zeilenumbruch aus") : qsTr("Zeilenumbruch an")
                 onClicked: page.wrap = !page.wrap
             }
             MenuItem {
-                text: "Mit App öffnen"
+                text: qsTr("Mit App öffnen")
                 onClicked: Archive.openExternally(page.path)
             }
         }
@@ -66,8 +66,8 @@ Page {
             PageHeader {
                 width: flick.width
                 title: app.lastPart(page.path)
-                description: page.binary ? "Binärdatei, Hexansicht" + (page.truncated ? " der ersten 16 KB" : "")
-                             : page.truncated ? "Nur die ersten 512 KB" : ""
+                description: page.binary ? (page.truncated ? qsTr("Binärdatei, Hexansicht der ersten 16 KB") : qsTr("Binärdatei, Hexansicht"))
+                             : page.truncated ? qsTr("Nur die ersten 512 KB") : ""
             }
             Label {
                 id: textLabel
@@ -87,10 +87,10 @@ Page {
 
     BusyLabel {
         running: page.loading
-        text: "Lade …"
+        text: qsTr("Lade …")
     }
     ViewPlaceholder {
         enabled: !page.loading && (page.error !== "" || page.content === "")
-        text: page.error !== "" ? page.error : "Leere Datei"
+        text: page.error !== "" ? page.error : qsTr("Leere Datei")
     }
 }

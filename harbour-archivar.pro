@@ -33,12 +33,19 @@ HEADERS += src/archiveio.h \
     src/fileops.h \
     src/recentfiles.h \
     src/rootmode.h \
-    src/locale.h
+    src/locale.h \
+    src/translation.h
 
 DISTFILES += qml/harbour-archivar.qml \
     qml/cover/CoverPage.qml \
     qml/pages/*.qml \
     rpm/harbour-archivar.spec \
-    harbour-archivar.desktop
+    harbour-archivar.desktop \
+    translations/*.ts
+
+# The texts in the code are German; -de stays untranslated, -en is the
+# translation for every other language (src/translation.h).
+TRANSLATIONS += translations/harbour-archivar-de.ts \
+    translations/harbour-archivar-en.ts
 
 SAILFISHAPP_ICONS = 86x86 108x108 128x128 172x172

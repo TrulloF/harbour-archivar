@@ -11,21 +11,21 @@ Dialog {
         spacing: Theme.paddingMedium
 
         DialogHeader {
-            acceptText: "Starten"
-            title: "Root-Modus"
+            acceptText: qsTr("Starten")
+            title: qsTr("Root-Modus")
         }
         Label {
             x: Theme.horizontalPageMargin
             width: parent.width - 2 * x
             wrapMode: Text.Wrap
             color: Theme.highlightColor
-            text: "Archivar kann dann alle Dateien lesen und ändern, auch die des Systems. Bitte mit Bedacht verwenden."
+            text: qsTr("Archivar kann dann alle Dateien lesen und ändern, auch die des Systems. Bitte mit Bedacht verwenden.")
         }
         PasswordField {
             id: field
             width: parent.width
-            label: "Root-Passwort (Entwicklermodus)"
-            placeholderText: "Root-Passwort (Entwicklermodus)"
+            label: qsTr("Root-Passwort (Entwicklermodus)")
+            placeholderText: qsTr("Root-Passwort (Entwicklermodus)")
             focus: true
             EnterKey.iconSource: "image://theme/icon-m-enter-accept"
             EnterKey.onClicked: if (dialog.canAccept) dialog.accept()
@@ -36,9 +36,7 @@ Dialog {
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
             color: Theme.secondaryColor
-            text: "Das Passwort wird nicht gespeichert, nur einmal an devel-su übergeben. "
-                  + "Neue Dateien bekommen den Besitzer des Ordners, in dem sie entstehen; geänderte Archive behalten ihren Besitzer. "
-                  + "Der Root-Modus endet mit Archivar oder über das Menü."
+            text: qsTr("Das Passwort wird nicht gespeichert, nur einmal an devel-su übergeben. Neue Dateien bekommen den Besitzer des Ordners, in dem sie entstehen; geänderte Archive behalten ihren Besitzer. Der Root-Modus endet mit Archivar oder über das Menü.")
         }
     }
 

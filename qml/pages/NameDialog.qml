@@ -26,8 +26,8 @@ Dialog {
             id: field
             width: parent.width
             text: dialog.initial
-            label: dialog.problem !== "" && text !== dialog.initial ? dialog.problem : "Name"
-            placeholderText: "Name"
+            label: dialog.problem !== "" && text !== dialog.initial ? dialog.problem : qsTr("Name")
+            placeholderText: qsTr("Name")
             focus: true
             errorHighlight: dialog.problem !== "" && text !== dialog.initial
             inputMethodHints: Qt.ImhNoAutoUppercase | Qt.ImhNoPredictiveText
@@ -45,7 +45,7 @@ Dialog {
             wrapMode: Text.Wrap
             font.pixelSize: Theme.fontSizeExtraSmall
             color: Theme.secondaryColor
-            text: "Das Archiv wird dazu neu geschrieben. Das Original bleibt unverändert, bis die neue Fassung geprüft ist."
+            text: qsTr("Das Archiv wird dazu neu geschrieben. Das Original bleibt unverändert, bis die neue Fassung geprüft ist.")
         }
     }
 

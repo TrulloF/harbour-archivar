@@ -1,4 +1,5 @@
 #include "archivesession.h"
+#include <QCoreApplication>
 #include "backend.h"
 #include "recentfiles.h"
 #include "rootmode.h"
@@ -85,11 +86,11 @@ QString modeString(int mode, bool dir, bool link)
 QString friendly(const QString& err)
 {
     if (err.contains(QLatin1String("Incorrect passphrase"), Qt::CaseInsensitive))
-        return QStringLiteral("Falsches Passwort");
+        return QCoreApplication::translate("ArchiveSession", "Falsches Passwort");
     if (err.contains(QLatin1String("Unrecognized archive format"), Qt::CaseInsensitive))
-        return QStringLiteral("Unbekanntes Archivformat");
+        return QCoreApplication::translate("ArchiveSession", "Unbekanntes Archivformat");
     if (err.contains(QLatin1String("Failed to open"), Qt::CaseInsensitive))
-        return QStringLiteral("Datei kann nicht geöffnet werden: %1").arg(err);
+        return QCoreApplication::translate("ArchiveSession", "Datei kann nicht geöffnet werden: %1").arg(err);
     return err;
 }
 
@@ -304,7 +305,7 @@ void ArchiveSession::setPassword(const QString& pw)
 void ArchiveSession::dropPassword()
 {
     m_retry = nullptr;
-    setError(QStringLiteral("Ohne Passwort kann dieser Inhalt nicht gelesen werden."));
+    setError(QCoreApplication::translate("ArchiveSession", "Ohne Passwort kann dieser Inhalt nicht gelesen werden."));
     emit jobFinished(QStringLiteral("password"), false, m_error);
 }
 
@@ -403,7 +404,7 @@ void ArchiveSession::relist(const QString& kind, const QString& message)
     const QString file = m_path;
     const QByteArray pass = m_pass;
     const auto progress = progressFn();
-    run(QStringLiteral("list"), QStringLiteral("Lese Archiv …"),
+    run(QStringLiteral("list"), QCoreApplication::translate("ArchiveSession", "Lese Archiv …"),
         [file, pass, progress]() {
             Result r;
             r.ok = backend()->list(file, pass, &r.entries, &r.info, &r.error, progress);
@@ -445,12 +446,15 @@ void ArchiveSession::applyListing(const Result& r)
     m_fileSize = QFileInfo(m_path).size();
     // checked once here: in root mode every check is a call to the helper
     QString why;
+    m_rootWouldHelp = false;
     if (!ArchiveIO::canWrite(m_info, &why))
         m_readOnlyReason = why;
     else if (!backend()->writable(m_path) || !backend()->writable(QFileInfo(m_path).absolutePath()))
-        m_readOnlyReason = backend()->isRoot() ? QStringLiteral("Die Datei oder ihr Ordner ist schreibgeschützt.")
-                                               : QStringLiteral("Keine Schreibrechte für die Datei oder ihren Ordner. Im Root-Modus geht es vielleicht.");
-    else
+    {
+        m_rootWouldHelp = !backend()->isRoot();
+        m_readOnlyReason = backend()->isRoot() ? QCoreApplication::translate("ArchiveSession", "Die Datei oder ihr Ordner ist schreibgeschützt.")
+                                               : QCoreApplication::translate("ArchiveSession", "Keine Schreibrechte für die Datei oder ihren Ordner. Im Root-Modus geht es vielleicht.");
+    } else
         m_readOnlyReason.clear();
     m_listed = true;
     ++m_revision;
@@ -572,12 +576,12 @@ QString ArchiveSession::checkName(const QString& folder, const QString& name, co
 {
     const QString n = name.trimmed();
     if (n.isEmpty())
-        return QStringLiteral("Bitte einen Namen eingeben");
+        return QCoreApplication::translate("ArchiveSession", "Bitte einen Namen eingeben");
     if (n.contains(QLatin1Char('/')) || n == QLatin1String(".") || n == QLatin1String(".."))
-        return QStringLiteral("Der Name darf kein „/“ enthalten");
+        return QCoreApplication::translate("ArchiveSession", "Der Name darf kein „/“ enthalten");
     const QString p = join(folder, n);
     if (p != except && m_index.contains(p))
-        return QStringLiteral("Diesen Namen gibt es hier schon");
+        return QCoreApplication::translate("ArchiveSession", "Diesen Namen gibt es hier schon");
     return QString();
 }
 
@@ -677,7 +681,7 @@ void ArchiveSession::extract(const QStringList& paths, const QString& strip, con
     const QString file = m_path;
     const QByteArray pass = m_pass;
     const auto progress = progressFn();
-    run(QStringLiteral("extract"), QStringLiteral("Entpacke …"),
+    run(QStringLiteral("extract"), QCoreApplication::translate("ArchiveSession", "Entpacke …"),
         [=]() {
             Result r;
             r.ok = backend()->extract(file, pass, paths, strip, dest, overwrite, progress, &r.extracted, &r.error);
@@ -688,10 +692,10 @@ void ArchiveSession::extract(const QStringList& paths, const QString& strip, con
                 emit jobFinished(QStringLiteral("extract"), false, friendly(r.error));
                 return;
             }
-            QString msg = r.extracted.written == 1 ? QStringLiteral("1 Datei entpackt")
-                                                   : QStringLiteral("%1 Dateien entpackt").arg(r.extracted.written);
+            QString msg = r.extracted.written == 1 ? QCoreApplication::translate("ArchiveSession", "1 Datei entpackt")
+                                                   : QCoreApplication::translate("ArchiveSession", "%1 Dateien entpackt").arg(r.extracted.written);
             if (r.extracted.skipped > 0)
-                msg += QStringLiteral(", %1 vorhandene übersprungen").arg(r.extracted.skipped);
+                msg += QCoreApplication::translate("ArchiveSession", ", %1 vorhandene übersprungen").arg(r.extracted.skipped);
             emit jobFinished(QStringLiteral("extract"), true, msg + QStringLiteral(" (%1)").arg(dest));
         },
         [=]() { extract(paths, strip, dest, overwrite); });
@@ -707,7 +711,7 @@ void ArchiveSession::openExternally(const QString& path)
     const auto progress = progressFn();
     if (m_info.encrypted)
         m_secretDirs << dest;
-    run(QStringLiteral("open"), QStringLiteral("Bereite %1 vor …").arg(lastPart(path)),
+    run(QStringLiteral("open"), QCoreApplication::translate("ArchiveSession", "Bereite %1 vor …").arg(lastPart(path)),
         [=]() {
             Result r;
             QDir().mkpath(dest);
@@ -722,7 +726,7 @@ void ArchiveSession::openExternally(const QString& path)
             }
             const QString local = dest + QLatin1Char('/') + lastPart(path);
             const bool ok = QDesktopServices::openUrl(QUrl::fromLocalFile(local));
-            emit jobFinished(QStringLiteral("open"), ok, ok ? QString() : QStringLiteral("Keine App für diesen Dateityp gefunden"));
+            emit jobFinished(QStringLiteral("open"), ok, ok ? QString() : QCoreApplication::translate("ArchiveSession", "Keine App für diesen Dateityp gefunden"));
         },
         [this, path]() { openExternally(path); });
 }
@@ -756,9 +760,9 @@ void ArchiveSession::remove(const QStringList& paths)
 {
     ArchiveIO::Changes c;
     c.remove = paths;
-    rewrite(QStringLiteral("remove"), QStringLiteral("Lösche …"), c,
-            paths.size() == 1 ? QStringLiteral("„%1“ gelöscht").arg(lastPart(paths.first()))
-                              : QStringLiteral("%1 Einträge gelöscht").arg(paths.size()));
+    rewrite(QStringLiteral("remove"), QCoreApplication::translate("ArchiveSession", "Lösche …"), c,
+            paths.size() == 1 ? QCoreApplication::translate("ArchiveSession", "„%1“ gelöscht").arg(lastPart(paths.first()))
+                              : QCoreApplication::translate("ArchiveSession", "%1 Einträge gelöscht").arg(paths.size()));
 }
 
 void ArchiveSession::rename(const QString& path, const QString& newName)
@@ -768,14 +772,14 @@ void ArchiveSession::rename(const QString& path, const QString& newName)
     if (target == path)
         return;
     c.rename.insert(path, target);
-    rewrite(QStringLiteral("rename"), QStringLiteral("Benenne um …"), c, QStringLiteral("Umbenannt in „%1“").arg(newName.trimmed()));
+    rewrite(QStringLiteral("rename"), QCoreApplication::translate("ArchiveSession", "Benenne um …"), c, QCoreApplication::translate("ArchiveSession", "Umbenannt in „%1“").arg(newName.trimmed()));
 }
 
 void ArchiveSession::makeFolder(const QString& folder, const QString& name)
 {
     ArchiveIO::Changes c;
     c.newFolders << join(folder, name.trimmed());
-    rewrite(QStringLiteral("folder"), QStringLiteral("Lege Ordner an …"), c, QStringLiteral("Ordner „%1“ angelegt").arg(name.trimmed()));
+    rewrite(QStringLiteral("folder"), QCoreApplication::translate("ArchiveSession", "Lege Ordner an …"), c, QCoreApplication::translate("ArchiveSession", "Ordner „%1“ angelegt").arg(name.trimmed()));
 }
 
 void ArchiveSession::addFiles(const QStringList& sources, const QString& target)
@@ -783,16 +787,16 @@ void ArchiveSession::addFiles(const QStringList& sources, const QString& target)
     ArchiveIO::Changes c;
     c.addSources = sources;
     c.addTarget = target;
-    rewrite(QStringLiteral("add"), QStringLiteral("Füge hinzu …"), c,
-            sources.size() == 1 ? QStringLiteral("„%1“ hinzugefügt").arg(QFileInfo(sources.first()).fileName())
-                                : QStringLiteral("%1 Einträge hinzugefügt").arg(sources.size()));
+    rewrite(QStringLiteral("add"), QCoreApplication::translate("ArchiveSession", "Füge hinzu …"), c,
+            sources.size() == 1 ? QCoreApplication::translate("ArchiveSession", "„%1“ hinzugefügt").arg(QFileInfo(sources.first()).fileName())
+                                : QCoreApplication::translate("ArchiveSession", "%1 Einträge hinzugefügt").arg(sources.size()));
 }
 
 void ArchiveSession::create(const QString& dest, const QString& format, const QStringList& sources, const QString& password)
 {
     const QByteArray pw = password.toUtf8();
     const auto progress = progressFn();
-    run(QStringLiteral("create"), QStringLiteral("Packe …"),
+    run(QStringLiteral("create"), QCoreApplication::translate("ArchiveSession", "Packe …"),
         [=]() {
             Result r;
             r.ok = backend()->create(dest, format, sources, pw, progress, &r.error);
@@ -813,7 +817,7 @@ void ArchiveSession::transferFile(const QString& path, const QString& destDir, b
     const QString name = lastPart(path);
     const QString kind = move ? QStringLiteral("filemove") : QStringLiteral("filecopy");
     const auto progress = progressFn();
-    run(kind, (move ? QStringLiteral("Verschiebe „%1“ …") : QStringLiteral("Kopiere „%1“ …")).arg(name),
+    run(kind, (move ? QCoreApplication::translate("ArchiveSession", "Verschiebe „%1“ …") : QCoreApplication::translate("ArchiveSession", "Kopiere „%1“ …")).arg(name),
         [=]() {
             Result r;
             r.ok = backend()->transfer(path, destDir, move, progress, &r.extra, &r.error);
@@ -827,9 +831,9 @@ void ArchiveSession::transferFile(const QString& path, const QString& destDir, b
             if (move)
                 fileGone(path, r.extra);
             const QString got = lastPart(r.extra);
-            QString msg = (move ? QStringLiteral("„%1“ verschoben") : QStringLiteral("„%1“ kopiert")).arg(name);
+            QString msg = (move ? QCoreApplication::translate("ArchiveSession", "„%1“ verschoben") : QCoreApplication::translate("ArchiveSession", "„%1“ kopiert")).arg(name);
             if (got != name)
-                msg += QStringLiteral(", neuer Name: „%1“").arg(got);
+                msg += QCoreApplication::translate("ArchiveSession", ", neuer Name: „%1“").arg(got);
             emit jobFinished(kind, true, msg);
         },
         nullptr);
@@ -838,7 +842,7 @@ void ArchiveSession::transferFile(const QString& path, const QString& destDir, b
 void ArchiveSession::deleteFile(const QString& path)
 {
     const auto progress = progressFn();
-    run(QStringLiteral("filedelete"), QStringLiteral("Lösche „%1“ …").arg(lastPart(path)),
+    run(QStringLiteral("filedelete"), QCoreApplication::translate("ArchiveSession", "Lösche „%1“ …").arg(lastPart(path)),
         [=]() {
             Result r;
             r.ok = backend()->removePath(path, progress, &r.error);
@@ -848,7 +852,7 @@ void ArchiveSession::deleteFile(const QString& path)
             if (r.ok)
                 fileGone(path, QString());
             emit jobFinished(QStringLiteral("filedelete"), r.ok,
-                             r.ok ? QStringLiteral("„%1“ gelöscht").arg(lastPart(path)) : r.error);
+                             r.ok ? QCoreApplication::translate("ArchiveSession", "„%1“ gelöscht").arg(lastPart(path)) : r.error);
         },
         nullptr);
 }
@@ -981,7 +985,7 @@ void ArchiveSession::startRoot(const QString& password)
                 return;
             setBackend(nullptr);
             emit rootModeChanged();
-            emit rootFailed(QStringLiteral("Der Root-Hilfsprozess wurde beendet. Archivar arbeitet wieder als normaler Benutzer."));
+            emit rootFailed(QCoreApplication::translate("ArchiveSession", "Der Root-Hilfsprozess wurde beendet. Archivar arbeitet wieder als normaler Benutzer."));
         }, Qt::QueuedConnection);
         setBackend(remote);
         emit rootModeChanged();

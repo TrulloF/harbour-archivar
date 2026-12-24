@@ -1,6 +1,6 @@
 Name:       harbour-archivar
 Summary:    Archive manager with previews
-Version:    0.3.11
+Version:    0.4.0
 Release:    1
 Group:      Qt/Qt
 License:    MIT
@@ -31,6 +31,7 @@ tar.xz, tar.bz2, tar.zst; RAR and ISO read only) and previews images
 %build
 %qmake5 %{src_root}/harbour-archivar.pro
 %make_build
+lrelease %{src_root}/harbour-archivar.pro
 
 %install
 rm -rf %{buildroot}
@@ -39,6 +40,8 @@ install -m 755 harbour-archivar %{buildroot}%{_bindir}/
 
 mkdir -p %{buildroot}%{_datadir}/%{name}
 cp -r %{src_root}/qml %{buildroot}%{_datadir}/%{name}/
+mkdir -p %{buildroot}%{_datadir}/%{name}/translations
+install -m 644 -p %{src_root}/translations/%{name}-*.qm %{buildroot}%{_datadir}/%{name}/translations/
 
 mkdir -p %{buildroot}%{_datadir}/applications
 install -m 644 -p %{src_root}/%{name}.desktop %{buildroot}%{_datadir}/applications/

@@ -44,7 +44,7 @@ Page {
                         leftMargin: Theme.paddingMedium
                         verticalCenter: parent.verticalCenter
                     }
-                    text: "Übergeordneter Ordner"
+                    text: qsTr("Übergeordneter Ordner")
                     color: parent.highlighted ? Theme.highlightColor : Theme.primaryColor
                 }
             }
@@ -53,16 +53,16 @@ Page {
         PullDownMenu {
             MenuItem {
                 visible: !Archive.rootMode && !Archive.rootStarting && !Archive.busy
-                text: "Root-Modus starten"
+                text: qsTr("Root-Modus starten")
                 onClicked: pageStack.push(Qt.resolvedUrl("RootDialog.qml"))
             }
             MenuItem {
                 visible: Archive.rootMode && !Archive.busy
-                text: "Root-Modus beenden"
+                text: qsTr("Root-Modus beenden")
                 onClicked: Archive.stopRoot()
             }
             MenuItem {
-                text: dirModel.showHidden ? "Versteckte Dateien ausblenden" : "Versteckte Dateien zeigen"
+                text: dirModel.showHidden ? qsTr("Versteckte Dateien ausblenden") : qsTr("Versteckte Dateien zeigen")
                 onClicked: dirModel.showHidden = !dirModel.showHidden
             }
         }
@@ -79,17 +79,17 @@ Page {
                 id: fileMenu
                 ContextMenu {
                     MenuItem {
-                        text: "Kopieren"
+                        text: qsTr("Kopieren")
                         enabled: !Archive.busy
                         onClicked: app.transferDialog(model.path, false)
                     }
                     MenuItem {
-                        text: "Verschieben"
+                        text: qsTr("Verschieben")
                         enabled: !Archive.busy
                         onClicked: app.transferDialog(model.path, true)
                     }
                     MenuItem {
-                        text: "Löschen"
+                        text: qsTr("Löschen")
                         enabled: !Archive.busy
                         onClicked: app.remorseDelete(page, model.path)
                     }
@@ -99,10 +99,10 @@ Page {
 
         ViewPlaceholder {
             enabled: list.count === 0
-            text: !dirModel.readable ? "Kein Zugriff auf diesen Ordner"
-                  : dirModel.onlyHidden ? "Nur versteckte Dateien" : "Leerer Ordner"
-            hintText: !dirModel.readable ? (Archive.rootMode ? "" : "Im Root-Modus geht es (Menü)")
-                      : dirModel.onlyHidden ? "Im Menü „Versteckte Dateien zeigen“ wählen" : ""
+            text: !dirModel.readable ? qsTr("Kein Zugriff auf diesen Ordner")
+                  : dirModel.onlyHidden ? qsTr("Nur versteckte Dateien") : qsTr("Leerer Ordner")
+            hintText: !dirModel.readable ? (Archive.rootMode ? "" : qsTr("Im Root-Modus geht es (Menü)"))
+                      : dirModel.onlyHidden ? qsTr("Im Menü „Versteckte Dateien zeigen“ wählen") : ""
         }
         VerticalScrollDecorator {}
     }
