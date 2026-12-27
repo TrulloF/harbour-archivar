@@ -30,6 +30,7 @@ Page {
     }
 
     DirModel { id: dirModel } // only for its list of places
+    RemorsePopup { id: clearRemorse }
     property var places: dirModel.places()
 
     SilicaListView {
@@ -90,6 +91,11 @@ Page {
                 visible: Archive.rootMode && !Archive.busy
                 text: qsTr("Root-Modus beenden")
                 onClicked: Archive.stopRoot()
+            }
+            MenuItem {
+                visible: list.count > 0
+                text: qsTr("Verlauf löschen")
+                onClicked: clearRemorse.execute(qsTr("Verlauf wird gelöscht"), function() { Archive.clearRecent() })
             }
             MenuItem {
                 text: qsTr("Neues Archiv erstellen")

@@ -849,7 +849,7 @@ Uses %1 (BSD license).</translation>
     </message>
     <message>
         <source>Antippen wählt eine Datei. Einen ganzen Ordner wählt ein Tipp auf sein Symbol.</source>
-        <translation>Tap to select a file. Tap a folder's icon to select the whole folder.</translation>
+        <translation>Tap to select a file. Tap a folder&apos;s icon to select the whole folder.</translation>
     </message>
     <message>
         <source>In diesen Ordner kann nicht geschrieben werden</source>
@@ -1148,6 +1148,14 @@ Uses %1 (BSD license).</translation>
     <message>
         <source>derzeit nicht erreichbar · </source>
         <translation>currently not reachable · </translation>
+    </message>
+    <message>
+        <source>Verlauf löschen</source>
+        <translation>Clear history</translation>
+    </message>
+    <message>
+        <source>Verlauf wird gelöscht</source>
+        <translation>Clearing history</translation>
     </message>
 </context>
 <context>

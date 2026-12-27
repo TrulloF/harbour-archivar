@@ -933,6 +933,14 @@ void ArchiveSession::forgetRecent(const QString& path)
     emit recentChanged();
 }
 
+// Empties the list, with the volumes noted for its entries
+void ArchiveSession::clearRecent()
+{
+    settings()->remove(QStringLiteral("recent"));
+    settings()->remove(QStringLiteral("recentVolumes"));
+    emit recentChanged();
+}
+
 QVariantList ArchiveSession::recent() const
 {
     QVariantList out;

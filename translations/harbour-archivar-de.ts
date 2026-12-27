@@ -1148,6 +1148,14 @@ Benutzt %1 (BSD-Lizenz).</source>
         <source>derzeit nicht erreichbar · </source>
         <translation type="unfinished"></translation>
     </message>
+    <message>
+        <source>Verlauf löschen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Verlauf wird gelöscht</source>
+        <translation type="unfinished"></translation>
+    </message>
 </context>
 <context>
     <name>TextPage</name>

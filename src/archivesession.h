@@ -128,6 +128,7 @@ public:
     // recently opened archives
     Q_INVOKABLE QVariantList recent() const;
     Q_INVOKABLE void forgetRecent(const QString& path);
+    Q_INVOKABLE void clearRecent();
 
     static QString kindOf(const QString& name);
     static bool isArchiveName(const QString& name);
