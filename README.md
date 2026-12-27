@@ -14,7 +14,7 @@ The user interface is in German and English (English for every system language o
 
 ## Build
 
-Sailfish SDK, target `SailfishOS-5.1.0.11-aarch64`:
+Sailfish SDK, target `SailfishOS-5.2.0.23-aarch64`:
 
 ```
 sfdk build
