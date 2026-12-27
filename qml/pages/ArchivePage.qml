@@ -250,38 +250,16 @@ Page {
 
             Component {
                 id: contextMenu
+                // At most four entries. A tap opens or previews; renaming and the
+                // other way to open a file are on the properties page.
                 ContextMenu {
-                    MenuItem {
-                        visible: !item.e.dir
-                        text: item.e.kind === "image" || item.e.kind === "text" ? qsTr("Vorschau") : qsTr("Mit App öffnen")
-                        onClicked: page.preview(item.e)
-                    }
-                    MenuItem {
-                        visible: !item.e.dir && item.e.kind !== "text" && item.e.kind !== "image"
-                        text: qsTr("Als Text anzeigen")
-                        onClicked: pageStack.push(Qt.resolvedUrl("TextPage.qml"), { path: item.e.path })
-                    }
-                    MenuItem {
-                        visible: !item.e.dir && (item.e.kind === "text" || item.e.kind === "image")
-                        text: qsTr("Mit App öffnen")
-                        onClicked: Archive.openExternally(item.e.path)
-                    }
-                    MenuItem {
-                        text: qsTr("Auswählen")
-                        onClicked: page.toggleByIcon(item.e.path)
-                    }
                     MenuItem {
                         text: qsTr("Entpacken …")
                         onClicked: page.extractDialog([item.e.path])
                     }
                     MenuItem {
-                        visible: Archive.writable
-                        text: qsTr("Umbenennen")
-                        onClicked: pageStack.push(Qt.resolvedUrl("NameDialog.qml"), {
-                            title: qsTr("Umbenennen"), acceptText: qsTr("Umbenennen"), folder: page.folder,
-                            initial: item.e.name, except: item.e.path,
-                            action: function(name) { Archive.rename(item.e.path, name) }
-                        })
+                        text: qsTr("Auswählen")
+                        onClicked: page.toggleByIcon(item.e.path)
                     }
                     MenuItem {
                         visible: Archive.writable

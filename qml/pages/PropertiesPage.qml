@@ -123,6 +123,37 @@ Page {
                 label: qsTr("Hinweis")
                 value: qsTr("Ordner ohne eigenen Eintrag im Archiv")
             }
+
+            Item { width: 1; height: Theme.paddingLarge; visible: actions.visible }
+
+            // a tap in the list previews images and texts and opens the rest with
+            // an app; here is the other way
+            ButtonLayout {
+                id: actions
+                readonly property bool previewed: page.e.kind === "image" || page.e.kind === "text"
+                visible: !!page.entryPath && !!page.e.path && (!page.e.dir || Archive.writable)
+                Button {
+                    visible: !page.e.dir
+                    text: actions.previewed ? qsTr("Mit App öffnen") : qsTr("Als Text anzeigen")
+                    onClicked: {
+                        if (actions.previewed)
+                            Archive.openExternally(page.entryPath)
+                        else
+                            pageStack.push(Qt.resolvedUrl("TextPage.qml"), { path: page.entryPath })
+                    }
+                }
+                Button {
+                    visible: Archive.writable
+                    text: qsTr("Umbenennen")
+                    // back to the list: this page shows the old name
+                    onClicked: pageStack.push(Qt.resolvedUrl("NameDialog.qml"), {
+                        title: qsTr("Umbenennen"), acceptText: qsTr("Umbenennen"),
+                        folder: Archive.parentOf(page.entryPath), initial: page.e.name, except: page.entryPath,
+                        acceptDestination: pageStack.previousPage(page), acceptDestinationAction: PageStackAction.Pop,
+                        action: function(name) { Archive.rename(page.entryPath, name) }
+                    })
+                }
+            }
         }
         VerticalScrollDecorator {}
     }

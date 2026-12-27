@@ -232,28 +232,12 @@ Uses %1 (BSD license).</translation>
         <translation>%1 entries</translation>
     </message>
     <message>
-        <source>Vorschau</source>
-        <translation>Preview</translation>
-    </message>
-    <message>
-        <source>Mit App öffnen</source>
-        <translation>Open with app</translation>
-    </message>
-    <message>
-        <source>Als Text anzeigen</source>
-        <translation>Show as text</translation>
-    </message>
-    <message>
         <source>Auswählen</source>
         <translation>Select</translation>
     </message>
     <message>
         <source>Entpacken …</source>
         <translation>Extract …</translation>
-    </message>
-    <message>
-        <source>Umbenennen</source>
-        <translation>Rename</translation>
     </message>
     <message>
         <source>Das Archiv ist nicht geöffnet</source>
@@ -1020,6 +1004,18 @@ Uses %1 (BSD license).</translation>
     <message>
         <source>Ordner ohne eigenen Eintrag im Archiv</source>
         <translation>Folder without its own entry in the archive</translation>
+    </message>
+    <message>
+        <source>Mit App öffnen</source>
+        <translation>Open with app</translation>
+    </message>
+    <message>
+        <source>Als Text anzeigen</source>
+        <translation>Show as text</translation>
+    </message>
+    <message>
+        <source>Umbenennen</source>
+        <translation>Rename</translation>
     </message>
 </context>
 <context>

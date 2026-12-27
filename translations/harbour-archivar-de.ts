@@ -231,27 +231,11 @@ Benutzt %1 (BSD-Lizenz).</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <source>Vorschau</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Mit App öffnen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Als Text anzeigen</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
         <source>Auswählen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
         <source>Entpacken …</source>
-        <translation type="unfinished"></translation>
-    </message>
-    <message>
-        <source>Umbenennen</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
@@ -1018,6 +1002,18 @@ Benutzt %1 (BSD-Lizenz).</source>
     </message>
     <message>
         <source>Ordner ohne eigenen Eintrag im Archiv</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Mit App öffnen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Als Text anzeigen</source>
+        <translation type="unfinished"></translation>
+    </message>
+    <message>
+        <source>Umbenennen</source>
         <translation type="unfinished"></translation>
     </message>
 </context>
