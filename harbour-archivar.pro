@@ -39,6 +39,7 @@ HEADERS += src/archiveio.h \
 DISTFILES += qml/harbour-archivar.qml \
     qml/cover/CoverPage.qml \
     qml/pages/*.qml \
+    qml/components/*.qml \
     rpm/harbour-archivar.spec \
     harbour-archivar.desktop \
     translations/*.ts

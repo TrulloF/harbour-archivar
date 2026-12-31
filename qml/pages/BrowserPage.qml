@@ -1,11 +1,13 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Archivar 1.0
+import "../components"
 
 // Browse the file system and open an archive
 Page {
     id: page
     property alias folder: dirModel.folder
+    onFolderChanged: app.countdowns.abort(page)
 
     DirModel { id: dirModel }
 
@@ -68,7 +70,14 @@ Page {
         }
 
         delegate: FileItem {
+            id: item
             menu: fileMenu
+            CountdownRow {
+                countdowns: app.countdowns
+                owner: page
+                path: model.path
+                target: item.contentItem
+            }
             onClicked: {
                 if (model.isDir)
                     dirModel.folder = model.path

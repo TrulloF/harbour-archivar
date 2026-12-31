@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Archivar 1.0
+import "components"
 import "pages"
 
 ApplicationWindow {
@@ -13,7 +14,8 @@ ApplicationWindow {
 
     property var pending: []
     property var deletions: []
-    property var remorseBars: [] // deletions still counting down
+    property string deleting // the file Archive deletes right now
+    property alias countdowns: countdowns // deletions still counting down
 
     function iconFor(kind) {
         // "-dark" is the white icon for dark ambiences, "-light" the black one
@@ -61,30 +63,14 @@ ApplicationWindow {
         })
     }
 
-    // The remorse time is the only safety net, there is no dialog before it. Every
-    // deletion has its own bar and its own time; the bars stack from top to bottom.
+    // The remorse time is the only safety net, there is no dialog before it. A
+    // CountdownRow in the row of the file shows the time.
     function remorseDelete(page, path) {
-        var bars = remorseBars.filter(function(p) { return p.owner === page })
-        var slot = 0
-        for (var i = 0; i < bars.length; ++i) {
-            if (path === bars[i].path || path.indexOf(bars[i].path + "/") === 0) {
-                Notices.show(qsTr("Wird schon gelöscht"), Notice.Short, Notice.Bottom)
-                return
-            }
-            slot = Math.max(slot, bars[i].slot + 1)
+        if (countdowns.covers(path)) {
+            Notices.show(qsTr("Wird schon gelöscht"), Notice.Short, Notice.Bottom)
+            return
         }
-        var bar = remorseComponent.createObject(page, { owner: page, path: path, slot: slot })
-        remorseBars = remorseBars.concat([bar])
-        bar.execute(qsTr("Lösche „%1“").arg(lastPart(path)))
-    }
-
-    // The bars move up when one above them is gone, but never under a finger:
-    // the tap that saves a file would miss its bar.
-    function restackRemorse() {
-        if (remorseBars.some(function(p) { return p.down }))
-            return // onDownChanged comes back here
-        for (var i = 0; i < remorseBars.length; ++i)
-            remorseBars[i].slot = i
+        countdowns.start(page, path, qsTr("Lösche „%1“").arg(lastPart(path)), function() { deleteFile(path) }, true)
     }
 
     // after the remorse time; waits while another job runs (an archive opened meanwhile)
@@ -103,6 +89,7 @@ ApplicationWindow {
             return
         var path = list.shift()
         deletions = list
+        deleting = path
         Archive.deleteFile(path)
     }
 
@@ -132,56 +119,9 @@ ApplicationWindow {
         }
     }
 
-    Component {
-        id: remorseComponent
-        RemorsePopup {
-            id: bar
-            property Item owner
-            property string path
-            property int slot
-            property real place: slot
-            Behavior on place { NumberAnimation { duration: 200; easing.type: Easing.InOutQuad } }
-            property bool started
-            property bool due
-
-            // Silica calls this when the time is up or the bar is swiped away. When the
-            // page is left or the app closes it executes without it: that must not delete.
-            function _trigger() {
-                due = true
-                trigger()
-            }
-
-            function forget() {
-                remorseBars = remorseBars.filter(function(p) { return p !== bar })
-                restackRemorse()
-            }
-
-            transform: Translate { y: bar.place * (bar.height + Theme.paddingSmall) }
-            opacity: state === "inactive" ? 0 : 1
-            Behavior on opacity { FadeAnimation { duration: 150 } }
-
-            onDownChanged: if (!down) restackRemorse()
-            onTriggered: {
-                if (due)
-                    app.deleteFile(path)
-                else if (owner && remorseBars[0] === bar)
-                    Notices.show(qsTr("Löschen abgebrochen"), Notice.Short, Notice.Bottom)
-            }
-            onStateChanged: {
-                if (state === "active") {
-                    started = true
-                } else if (state === "" && started) {
-                    forget()
-                    destroy()
-                }
-            }
-            Component.onDestruction: {
-                forget()
-                // overlapping bars each remember it as hidden
-                if (owner && remorseBars.length === 0)
-                    owner.showNavigationIndicator = true
-            }
-        }
+    Countdowns {
+        id: countdowns
+        onAborted: Notices.show(qsTr("Löschen abgebrochen"), Notice.Short, Notice.Bottom)
     }
 
     // not directly in onBusyChanged: the finished job may start a follow-up first
@@ -213,6 +153,8 @@ ApplicationWindow {
         }
         onPasswordRequested: pushWhenIdle(Qt.resolvedUrl("pages/PasswordDialog.qml"), { wrong: wrong })
         onJobFinished: {
+            if (kind === "filedelete")
+                countdowns.finish(deleting)
             // list, text, unlock and password are handled by the pages
             if (kind === "list" || kind === "unlock" || kind === "password" || (kind === "root" && ok))
                 return

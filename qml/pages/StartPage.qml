@@ -1,6 +1,7 @@
 import QtQuick 2.0
 import Sailfish.Silica 1.0
 import Archivar 1.0
+import "../components"
 
 Page {
     id: page
@@ -113,6 +114,12 @@ Page {
         delegate: ListItem {
             id: item
             contentHeight: Theme.itemSizeMedium
+            CountdownRow {
+                countdowns: app.countdowns
+                owner: page
+                path: modelData.path
+                target: item.contentItem
+            }
             menu: Component {
                 ContextMenu {
                     MenuItem {
