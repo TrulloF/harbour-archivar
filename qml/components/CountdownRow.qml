@@ -18,13 +18,14 @@ Item {
     Component.onCompleted: update()
 
     function update() {
-        if (bar && bar.job !== job) {
+        if (bar && (!job || bar.job !== job)) {
             bar.leave()
             bar = null
         }
         if (!job || bar || job.due || !target)
             return
-        // a list that is read again makes the new row before the old one is gone
+        // Another row may show it already: a list that is read again makes the new
+        // row before the old one is gone, or the file is in the list twice.
         job.release()
         bar = barComponent.createObject(target.parent, { job: job })
         // no room for the name in a grid tile
@@ -57,6 +58,14 @@ Item {
                     row.countdowns.abort(job.owner)
                 else
                     row.countdowns.cancel(job)
+            }
+
+            // The file is in the list twice and the other row is in charge: undo
+            // here, too. Not in cancel(), which Silica also calls without a tap.
+            onClicked: {
+                var other = job ? null : row.countdowns.find(row.owner, row.path)
+                if (other)
+                    row.countdowns.cancel(other)
             }
 
             // gives the row back
