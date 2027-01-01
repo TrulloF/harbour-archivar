@@ -75,18 +75,22 @@ Item {
             property var action
             property bool async
             property int remaining  // ms, kept while no row shows the countdown
-            property Item bar       // the row's countdown; it is in charge while it exists
+            // The countdowns in the rows, several if the list shows the file more
+            // than once. They run side by side: a finger on one stops them all.
+            property var bars: []
+            readonly property bool held: bars.some(function(b) { return b.touched })
             property bool ready
             property bool due
             property bool finished
 
-            // the row is gone or another one takes over: keeps the time left
-            function release() {
-                if (!bar)
-                    return
-                remaining = bar._msRemaining
-                bar.job = null
-                bar = null
+            function timeLeft() {
+                return Math.max(1, bars.length > 0 ? bars[0]._msRemaining : remaining)
+            }
+
+            // the row is gone: keeps the time left
+            function drop(bar) {
+                remaining = timeLeft()
+                bars = bars.filter(function(b) { return b !== bar })
             }
 
             function expire() {
@@ -100,7 +104,7 @@ Item {
 
             Timer {
                 interval: Math.max(1, job.remaining)
-                running: job.ready && !job.bar && !job.due
+                running: job.ready && job.bars.length === 0 && !job.due
                 onTriggered: job.expire()
             }
             // a little later, so that the list has dropped the row by then

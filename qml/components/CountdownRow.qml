@@ -13,24 +13,26 @@ Item {
 
     readonly property var job: countdowns && countdowns.jobs.length > 0 ? countdowns.find(owner, path) : null
     property Item bar
+    property Item leaving   // the previous one while it fades out
 
     onJobChanged: update()
     Component.onCompleted: update()
 
     function update() {
-        if (bar && (!job || bar.job !== job)) {
-            bar.leave()
+        if (bar && bar.job !== job) {
+            leaving = bar
             bar = null
+            leaving.leave()
         }
         if (!job || bar || job.due || !target)
             return
-        // Another row may show it already: a list that is read again makes the new
-        // row before the old one is gone, or the file is in the list twice.
-        job.release()
+        // still fading: the new one would take the hidden row for its normal state
+        if (leaving)
+            leaving.finish()
         bar = barComponent.createObject(target.parent, { job: job })
         // no room for the name in a grid tile
-        bar.execute(target, target.width > Screen.width / 2 ? job.text : undefined, undefined, Math.max(1, job.remaining))
-        job.bar = bar
+        bar.execute(target, target.width > Screen.width / 2 ? job.text : undefined, undefined, job.timeLeft())
+        job.bars = job.bars.concat([bar])
     }
 
     Component {
@@ -38,16 +40,33 @@ Item {
         RemorseItem {
             id: bar
             property var job
+            readonly property bool touched: down || drag.active
+            readonly property bool due: !!job && job.due
+            property Item content
 
             _seconds: Math.ceil(row.countdowns.time / 1000)
 
             // Time is up or swiped away. Silica also executes when the row is
             // destroyed or the page is left, but not through this function.
             function _trigger() {
-                if (!job || job.due)
-                    return
-                state = "activePending"
-                job.expire()
+                if (job)
+                    job.expire()
+            }
+
+            // also when another row of the same file was swiped away
+            onDueChanged: {
+                if (due) {
+                    _countdown.stop()
+                    state = "activePending"
+                }
+            }
+
+            // a finger on another row of the same file
+            Binding {
+                target: bar._countdown
+                property: "paused"
+                value: true
+                when: !!bar.job && bar.job.held && !bar.touched && bar._countdown.running
             }
 
             // tapped; some systems also call it when the page is left
@@ -60,17 +79,10 @@ Item {
                     row.countdowns.cancel(job)
             }
 
-            // The file is in the list twice and the other row is in charge: undo
-            // here, too. Not in cancel(), which Silica also calls without a tap.
-            onClicked: {
-                var other = job ? null : row.countdowns.find(row.owner, row.path)
-                if (other)
-                    row.countdowns.cancel(other)
-            }
-
             // gives the row back
             function leave() {
                 job = null
+                content = row.target
                 _countdown.stop()
                 if ("__silica_remorse_item" in parent)
                     parent.__silica_remorse_item = null
@@ -78,9 +90,17 @@ Item {
                 destroy(500)
             }
 
+            // ends the fading of leave() at once
+            function finish() {
+                state = "destroying"
+                visible = false
+                if (content)
+                    content.opacity = 1
+            }
+
             Component.onDestruction: {
-                if (job && !job.due && job.bar === bar)
-                    job.release()
+                if (job && !job.due)
+                    job.drop(bar)
             }
         }
     }
